@@ -1,0 +1,71 @@
+# The full stack: docker compose up --build, then open http://localhost:8501
+# Ports are open to this computer only. Change the password before running it anywhere else.
+
+x-agentflow: &agentflow
+  build: .
+  image: agentflow
+  env_file:
+    - path: .env
+      required: false
+  environment:
+    DATABASE_URL: postgresql+psycopg://agentflow:agentflow@postgres:5432/agentflow
+    REDIS_URL: redis://redis:6379/0
+    CHROMA_URL: http://chroma:8000
+    QUEUE: celery
+
+services:
+  app:
+    <<: *agentflow
+    ports: ["127.0.0.1:8501:8501"]
+    volumes: ["models:/home/agentflow/.cache"]
+    depends_on: &ready
+      setup:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      chroma:
+        condition: service_started
+
+  worker:
+    <<: *agentflow
+    command: celery -A agentflow.worker worker --loglevel=info --concurrency=2
+    volumes: ["models:/home/agentflow/.cache"]
+    depends_on: *ready
+
+  setup:
+    <<: *agentflow
+    command: agentflow init
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: agentflow
+      POSTGRES_PASSWORD: agentflow
+      POSTGRES_DB: agentflow
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: ["postgres:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agentflow"]
+      interval: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    volumes: ["redis:/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      retries: 20
+
+  chroma:
+    image: chromadb/chroma:1.5.9
+    volumes: ["chroma:/data"]
+
+volumes:
+  postgres:
+  redis:
+  chroma:
+  models:
