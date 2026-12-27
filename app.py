@@ -4,6 +4,7 @@ import streamlit as st
 
 from agentflow import memory, service, store
 from agentflow.config import get_settings
+from agentflow.report import build_report, report_name
 
 STATUS = {
     "queued": ("Queued", "gray"),
@@ -94,6 +95,7 @@ def run_page(run_id: str) -> None:
         st.warning("This run no longer exists.")
         return
 
+    events = store.list_events(run_id)
     label, color = STATUS[run.status]
     st.badge(label, color=color)
     st.header(run.goal)
@@ -103,13 +105,21 @@ def run_page(run_id: str) -> None:
     if run.answer:
         with st.container(border=True):
             st.markdown(run.answer)
+        st.download_button(
+            "Download report",
+            build_report(run, events),
+            file_name=report_name(run),
+            mime="text/markdown",
+            icon=":material/download:",
+            on_click="ignore",
+        )
     if run.error:
         st.error(run.error)
     if run.can_retry:
         st.button("Try again", on_click=act, args=(service.retry_run, run.id))
 
     st.subheader("Timeline")
-    for event in store.list_events(run_id):
+    for event in events:
         with st.container(horizontal=True, vertical_alignment="top"):
             st.markdown(f"{ICONS[event.kind]} **{event.agent.capitalize()}**", width=140)
             if event.kind == "draft":

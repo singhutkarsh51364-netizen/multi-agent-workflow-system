@@ -62,6 +62,12 @@ The first search downloads a small embedding model (about 80 MB) that runs on yo
 You can also press F5 in VS Code, or stay in the terminal with
 `.venv\Scripts\python -m agentflow run "your goal"`.
 
+## Save a report
+
+Open a finished run and press **Download report** to get a Markdown file with the answer, the plan,
+the tools used, the supervisor's checks and your own replies. In the terminal, add
+`--save report.md` to the `run` command.
+
 ## Use a real model
 
 Set these in `.env` and restart the app. API calls cost money, and one run makes several.
@@ -107,6 +113,7 @@ and database all set to `agentflow`. SQL Server Management Studio only opens SQL
 | `agentflow/memory.py` | Long-term memory and documents in Chroma |
 | `agentflow/store.py` | Runs and history in the database |
 | `agentflow/service.py` | Starts, resumes and retries runs |
+| `agentflow/report.py` | Turns a run into a Markdown report |
 | `agentflow/worker.py` | The Celery worker |
 | `agentflow/llm.py` | Connects to Anthropic or OpenAI |
 | `agentflow/demo.py` | The scripted model for demo mode |

@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 from agentflow import memory, service, store
+from agentflow.report import build_report
 
 
 def main() -> None:
@@ -13,6 +14,7 @@ def main() -> None:
     commands.add_parser("init", help="create the database tables")
     run = commands.add_parser("run", help="give the team a goal and follow along here")
     run.add_argument("goal")
+    run.add_argument("--save", type=Path, metavar="FILE", help="save a Markdown report")
     add = commands.add_parser("add", help="add text or Markdown files the agents can search")
     add.add_argument("files", nargs="+", type=Path)
     args = parser.parse_args()
@@ -25,10 +27,10 @@ def main() -> None:
 
     store.init_db()
     if args.command == "run":
-        sys.exit(_follow(args.goal))
+        sys.exit(_follow(args.goal, args.save))
 
 
-def _follow(goal: str) -> int:
+def _follow(goal: str, save_to: Path | None) -> int:
     """Run a goal in this terminal, without the queue, stopping to ask when an agent is unsure."""
     run_id = store.create_run(goal)
     shown = 0
@@ -49,6 +51,9 @@ def _follow(goal: str) -> int:
             store.save_reply(run_id, {"action": action, "message": text})
 
     print(f"\n{'=' * 60}\n{run.answer or run.error or 'Stopped.'}")
+    if save_to:
+        save_to.write_text(build_report(run, store.list_events(run_id)), encoding="utf-8")
+        print(f"\nSaved the report to {save_to}")
     return 1 if run.status == "failed" else 0
 
 
