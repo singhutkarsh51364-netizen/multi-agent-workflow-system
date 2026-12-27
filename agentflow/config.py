@@ -1,0 +1,37 @@
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    llm_provider: Literal["demo", "anthropic", "openai"] = "demo"
+    llm_model: str = ""
+    anthropic_api_key: str = ""
+    openai_api_key: str = ""
+
+    database_url: str = "sqlite:///data/agentflow.db"
+    chroma_url: str = ""
+    data_dir: Path = Path("data")
+    # "default" is a small local model. "hash" only matches words, which is enough for tests.
+    embeddings: Literal["default", "hash"] = "default"
+
+    queue: Literal["inline", "celery"] = "inline"
+    redis_url: str = "redis://localhost:6379/0"
+
+    confidence_threshold: float = Field(default=0.6, ge=0, le=1)
+    max_revisions: int = Field(default=2, ge=0)
+    max_tool_rounds: int = Field(default=6, ge=1)
+
+    @property
+    def uses_postgres(self) -> bool:
+        return self.database_url.startswith("postgresql")
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

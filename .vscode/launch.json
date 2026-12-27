@@ -1,0 +1,23 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Web app",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "streamlit",
+      "args": ["run", "app.py"]
+    },
+    {
+      "name": "Run a goal in the terminal",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "agentflow",
+      "args": ["run", "${input:goal}"],
+      "console": "integratedTerminal"
+    }
+  ],
+  "inputs": [
+    { "id": "goal", "type": "promptString", "description": "What should the team work on?" }
+  ]
+}
