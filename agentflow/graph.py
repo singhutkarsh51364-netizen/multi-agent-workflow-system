@@ -1,0 +1,162 @@
+"""How the team works together, as a LangGraph graph.
+
+recall -> plan -> work -> review -> (next step) work ... -> remember
+             \\________\\_______\\__ human __/
+
+Any stage can hand over to the human. LangGraph saves the state after every node, so a run can
+wait days for a reply, or carry on after a crash, without repeating finished steps.
+"""
+
+from typing import Literal, TypedDict
+
+from langgraph.config import get_config, get_stream_writer
+from langgraph.graph import END, START, StateGraph
+from langgraph.types import Command, interrupt
+
+from agentflow import agents, memory
+from agentflow.config import get_settings
+
+USE_JUDGEMENT = "Go ahead with your best judgement, and state any assumption you make."
+
+
+class State(TypedDict, total=False):
+    goal: str
+    memories: list[str]
+    human_notes: list[str]
+    plan: list[dict]
+    results: list[dict]  # accepted work, one entry per finished step
+    draft: str  # work on the current step that is not accepted yet
+    feedback: str
+    revisions: int
+    question: str
+    answer: str
+    stopped: bool
+
+
+def log(kind: str, agent: str, message: str) -> None:
+    get_stream_writer()({"kind": kind, "agent": agent, "message": message})
+
+
+def recall(state: State) -> State:
+    memories = memory.recall(state["goal"])
+    if memories:
+        log("memory", "memory", f"Found {len(memories)} similar run(s) from before.")
+    return {"memories": memories, "human_notes": [], "plan": [], "results": []}
+
+
+def plan(state: State) -> Command[Literal["work", "human"]]:
+    made = agents.make_plan(state["goal"], state["memories"], state["human_notes"])
+    if made.question:
+        return Command(goto="human", update={"question": made.question})
+
+    steps = [step.model_dump() for step in made.steps]
+    lines = [f"{number}. {step['agent']}: {step['task']}" for number, step in enumerate(steps, 1)]
+    log("plan", "planner", "\n".join(lines))
+    return Command(goto="work", update={"plan": steps, **_fresh_step()})
+
+
+def work(state: State) -> Command[Literal["review", "human"]]:
+    settings = get_settings()
+    step = _current_step(state)
+    log("start", step["agent"], step["task"])
+    draft = agents.do_step(
+        step,
+        goal=state["goal"],
+        earlier=state["results"],
+        memories=state["memories"],
+        human_notes=state["human_notes"],
+        previous_output=state["draft"],
+        feedback=state["feedback"],
+        max_rounds=settings.max_tool_rounds,
+        log=log,
+    )
+    if draft.output:
+        log("draft", step["agent"], f"{draft.output}\n\nConfidence: {draft.confidence:.0%}")
+
+    unsure = draft.confidence < settings.confidence_threshold
+    if draft.question or unsure or not draft.output:
+        question = draft.question or "I'm not confident in this result. Can you check it?"
+        return Command(goto="human", update={"draft": draft.output, "question": question})
+    return Command(goto="review", update={"draft": draft.output})
+
+
+def review(state: State) -> Command[Literal["work", "human", "remember"]]:
+    result = agents.review(
+        _current_step(state),
+        goal=state["goal"],
+        earlier=state["results"],
+        human_notes=state["human_notes"],
+        output=state["draft"],
+    )
+    log("review", "supervisor", f"{result.verdict.capitalize()}. {result.feedback}".strip())
+
+    if result.verdict == "accept":
+        return _accept_draft(state)
+    if result.verdict == "escalate":
+        question = result.feedback or "The supervisor wants you to check this result."
+        return Command(goto="human", update={"question": question})
+    if state["revisions"] >= get_settings().max_revisions:
+        question = f"The supervisor is still not satisfied: {result.feedback}"
+        return Command(goto="human", update={"question": question})
+    return Command(
+        goto="work",
+        update={"feedback": result.feedback, "revisions": state["revisions"] + 1},
+    )
+
+
+def human(state: State) -> Command[Literal["plan", "work", "remember", "__end__"]]:
+    # LangGraph runs this node again from the top on resume, so nothing may come before interrupt.
+    reply = interrupt({"question": state["question"], "draft": state.get("draft", "")})
+    action, message = reply["action"], reply.get("message", "")
+    log("human", "human", {"stop": "Stopped the run.", "approve": "Approved."}.get(action, message))
+
+    if action == "stop":
+        return Command(goto=END, update={"stopped": True, "question": ""})
+    if action == "approve" and state.get("draft"):
+        return _accept_draft(state)
+
+    note = message if action == "answer" else USE_JUDGEMENT
+    asked = state["question"]
+    update = {
+        "human_notes": [*state["human_notes"], f"Asked: {asked} Answered: {note}"],
+        "question": "",
+    }
+    if not state["plan"]:
+        return Command(goto="plan", update=update)
+    # The agent tries again with the answer, and gets its full number of revisions back.
+    return Command(goto="work", update={**update, "feedback": "", "revisions": 0})
+
+
+def remember(state: State) -> State:
+    run_id = get_config()["configurable"]["thread_id"]
+    answer = state["results"][-1]["output"]
+    memory.remember(run_id, state["goal"], answer, state["human_notes"])
+    log("done", "memory", "Saved this run to memory.")
+    return {"answer": answer}
+
+
+def _current_step(state: State) -> dict:
+    return state["plan"][len(state["results"])]
+
+
+def _fresh_step() -> dict:
+    return {"draft": "", "feedback": "", "revisions": 0, "question": ""}
+
+
+def _accept_draft(state: State) -> Command:
+    results = [*state["results"], {**_current_step(state), "output": state["draft"]}]
+    finished = len(results) == len(state["plan"])
+    return Command(
+        goto="remember" if finished else "work",
+        update={"results": results, **_fresh_step()},
+    )
+
+
+def build_graph(checkpointer):
+    graph = StateGraph(State)
+    for node in (recall, plan, work, review, human, remember):
+        graph.add_node(node.__name__, node)
+    graph.add_edge(START, "recall")
+    graph.add_edge("recall", "plan")
+    graph.add_edge("remember", END)
+    return graph.compile(checkpointer=checkpointer)
