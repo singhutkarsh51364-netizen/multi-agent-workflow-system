@@ -38,11 +38,14 @@ every step, using separate instructions.
 
 ## Try it on Windows
 
-You need [Python 3.11 or newer](https://www.python.org/downloads/) and Git. In the VS Code
-terminal (PowerShell), from the project folder:
+You need Git and [Python 3.13](https://www.python.org/downloads/) (64-bit). Versions 3.11 to 3.14
+work too. **Python 3.15 does not work yet**, because Chroma can't be installed on it. You can keep
+other versions of Python next to 3.13.
+
+In the VS Code terminal (PowerShell), from the project folder:
 
 ```powershell
-py -m venv .venv
+py -3.13 -m venv .venv
 .venv\Scripts\python -m pip install -e ".[dev]"
 copy .env.example .env
 .venv\Scripts\python -m agentflow add samples\remote-work-policy.md
@@ -67,6 +70,14 @@ You can also press F5 in VS Code, or stay in the terminal with
 Open a finished run and press **Download report** to get a Markdown file with the answer, the plan,
 the tools used, the supervisor's checks and your own replies. In the terminal, add
 `--save report.md` to the `run` command.
+
+### If setup fails
+
+| Message | What to do |
+| --- | --- |
+| `requires a different Python` or `with-dependency-conflicts` | `.venv` was made with the wrong Python. Delete the `.venv` folder and start again from `py -3.13 -m venv .venv`. |
+| `No module named 'chromadb'` | The install step stopped before it finished. Run it again and read its last lines. |
+| `py -3.13` finds no Python | Install it with `winget install Python.Python.3.13`, then open a new terminal. |
 
 ## Use a real model
 
