@@ -9,8 +9,8 @@ def test_split_text_keeps_every_word_and_the_size_limit():
 
 
 def test_adding_a_document_again_replaces_it():
-    memory.add_document("notes.md", "Old budget figures\n\n" + "filler words " * 200)
-    memory.add_document("notes.md", "New budget figures")
+    memory.add_document("notes.md", ["Old budget figures\n\n" + "filler words " * 200])
+    memory.add_document("notes.md", ["New budget figures"])
     assert [match.text for match in memory.search_documents("budget figures")] == [
         "New budget figures"
     ]

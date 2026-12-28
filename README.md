@@ -48,22 +48,32 @@ In the VS Code terminal (PowerShell), from the project folder:
 py -3.13 -m venv .venv
 .venv\Scripts\python -m pip install -e ".[dev]"
 copy .env.example .env
-.venv\Scripts\python -m agentflow add samples\remote-work-policy.md
+.venv\Scripts\python -m agentflow add samples\remote-work-policy.md samples\travel-policy.pdf
 .venv\Scripts\python -m streamlit run app.py
 ```
 
 On macOS or Linux, use `python3 -m venv .venv`, `.venv/bin/python` and `cp`.
 
 It starts in **demo mode**, with scripted replies instead of an AI, so you can see the whole flow
-without an API key. Try these two goals:
+without an API key. Try these goals:
 
-- `What is the remote work budget?` finds the sample document and finishes on its own.
+- `What is the remote work budget?` finds a sample document and finishes on its own.
+- `What is the hotel limit in Mumbai?` finds its answer on page 2 of a sample PDF.
 - `Explain quantum chips` finds nothing, so the researcher asks you.
 
 The first search downloads a small embedding model (about 80 MB) that runs on your computer.
 
 You can also press F5 in VS Code, or stay in the terminal with
 `.venv\Scripts\python -m agentflow run "your goal"`.
+
+## Add your own documents
+
+Open **Documents** in the sidebar and add text, Markdown or PDF files, or use
+`agentflow add file.pdf` in the terminal. Agents search them before any outside source, and name
+the file and PDF page each fact came from. Adding a file again replaces the old version.
+
+Scanned PDFs are only pictures of text, so they can't be read. PDFs that need a password can't be
+read either.
 
 ## Save a report
 
@@ -122,6 +132,7 @@ and database all set to `agentflow`. SQL Server Management Studio only opens SQL
 | `agentflow/agents.py` | The planner, specialists and supervisor, with their prompts |
 | `agentflow/tools.py` | Document search, Wikipedia, calculator and date |
 | `agentflow/memory.py` | Long-term memory and documents in Chroma |
+| `agentflow/documents.py` | Reads text, Markdown and PDF files |
 | `agentflow/store.py` | Runs and history in the database |
 | `agentflow/service.py` | Starts, resumes and retries runs |
 | `agentflow/report.py` | Turns a run into a Markdown report |
@@ -140,7 +151,7 @@ Run the tests with `.venv\Scripts\python -m pytest`. They need no API key.
 
 ## Next steps
 
-- [ ] Upload PDF files
+- [x] Upload PDF files
 - [ ] Show the tokens and cost of each run
 - [ ] Add a web search tool
 - [ ] Let people edit the plan before work starts

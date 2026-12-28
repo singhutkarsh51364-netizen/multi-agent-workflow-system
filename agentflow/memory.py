@@ -15,6 +15,7 @@ from chromadb.utils.embedding_functions import DefaultEmbeddingFunction
 from agentflow.config import get_settings
 
 CHUNK_SIZE = 1_000
+BATCH_SIZE = 500
 # Cosine distance: 0 is identical, 1 is unrelated. Documents get more slack, because an agent can
 # ignore a weak match but can't use one it never saw.
 MAX_DISTANCE = {"documents": 0.85, "memories": 0.75}
@@ -96,23 +97,33 @@ def recall(goal: str, limit: int = 3) -> list[str]:
     return [metadata["memory"] for _, metadata in _search("memories", goal, limit)]
 
 
-def add_document(name: str, text: str) -> int:
-    """Store a document for searching and return how many pieces it was split into."""
-    chunks = split_text(text)
+def add_document(name: str, pages: list[str], numbered: bool = False) -> None:
+    """Store a document for searching. Adding the same name again replaces the old one."""
+    chunks = [
+        (chunk, {"source": name, "page": number if numbered else 0})
+        for number, page in enumerate(pages, start=1)
+        for chunk in split_text(page)
+    ]
     collection = _collection("documents")
     collection.delete(where={"source": name})
-    if chunks:
-        prefix = hashlib.sha256(name.encode()).hexdigest()[:16]
+    prefix = hashlib.sha256(name.encode()).hexdigest()[:16]
+    for start in range(0, len(chunks), BATCH_SIZE):
+        batch = chunks[start : start + BATCH_SIZE]
         collection.upsert(
-            ids=[f"{prefix}-{index}" for index in range(len(chunks))],
-            documents=chunks,
-            metadatas=[{"source": name} for _ in chunks],
+            ids=[f"{prefix}-{start + index}" for index in range(len(batch))],
+            documents=[text for text, _ in batch],
+            metadatas=[metadata for _, metadata in batch],
         )
-    return len(chunks)
 
 
 def search_documents(query: str, limit: int = 4) -> list[Match]:
-    return [Match(text, meta["source"]) for text, meta in _search("documents", query, limit)]
+    return [Match(text, _source(meta)) for text, meta in _search("documents", query, limit)]
+
+
+def _source(metadata: dict) -> str:
+    # Documents added before PDF support have no page at all.
+    page = metadata.get("page")
+    return f"{metadata['source']}, page {page}" if page else metadata["source"]
 
 
 def list_documents() -> list[str]:

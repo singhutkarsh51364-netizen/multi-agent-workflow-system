@@ -34,7 +34,7 @@ def test_report_name_is_safe():
 def test_command_line_saves_a_report(tmp_path, monkeypatch, capsys):
     from agentflow import cli
 
-    memory.add_document("policy.md", "Remote work budget is ₹25,000.")
+    memory.add_document("policy.md", ["Remote work budget is ₹25,000."])
     path = tmp_path / "report.md"
     monkeypatch.setattr("sys.argv", ["agentflow", "run", "Remote work budget", "--save", str(path)])
     try:

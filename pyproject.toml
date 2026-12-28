@@ -17,6 +17,7 @@ dependencies = [
     "langchain-openai>=1.8,<2",
     "chromadb>=1.5,<2",
     "tokenizers<1",  # chromadb 1.5 breaks with tokenizers 1.0
+    "pypdf[crypto]>=7.4,<8",
     "sqlalchemy>=2.1,<3",
     "psycopg[binary]>=3.3,<4",
     "celery[redis]>=5.7,<6",
@@ -26,7 +27,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=9", "ruff>=0.17"]
+dev = ["fpdf2>=2.8", "pytest>=9", "ruff>=0.17"]
 
 [project.scripts]
 agentflow = "agentflow.cli:main"

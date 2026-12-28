@@ -162,7 +162,7 @@ def test_demo_mode_hands_off_then_finishes():
 
 
 def test_demo_mode_uses_documents():
-    memory.add_document("policy.md", "Remote work budget is 25,000 rupees.")
+    memory.add_document("policy.md", ["Remote work budget is 25,000 rupees."])
     finished = run("What is the remote work budget?")
     assert finished.status == "done"
     assert "25,000" in finished.answer

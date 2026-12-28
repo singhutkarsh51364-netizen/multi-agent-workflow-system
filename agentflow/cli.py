@@ -4,7 +4,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from agentflow import memory, service, store
+from agentflow import documents, service, store
 from agentflow.report import build_report
 
 
@@ -15,19 +15,27 @@ def main() -> None:
     run = commands.add_parser("run", help="give the team a goal and follow along here")
     run.add_argument("goal")
     run.add_argument("--save", type=Path, metavar="FILE", help="save a Markdown report")
-    add = commands.add_parser("add", help="add text or Markdown files the agents can search")
+    add = commands.add_parser("add", help="add text, Markdown or PDF files the agents can search")
     add.add_argument("files", nargs="+", type=Path)
     args = parser.parse_args()
 
     if args.command == "add":
-        for path in args.files:
-            count = memory.add_document(path.name, path.read_text(encoding="utf-8"))
-            print(f"Added {path.name} ({count} pieces)")
-        return
+        sys.exit(_add(args.files))
 
     store.init_db()
     if args.command == "run":
         sys.exit(_follow(args.goal, args.save))
+
+
+def _add(paths: list[Path]) -> int:
+    failed = False
+    for path in paths:
+        try:
+            print(documents.add_file(path.name, path.read_bytes()))
+        except (documents.UnreadableFile, OSError) as error:
+            print(error, file=sys.stderr)
+            failed = True
+    return 1 if failed else 0
 
 
 def _follow(goal: str, save_to: Path | None) -> int:

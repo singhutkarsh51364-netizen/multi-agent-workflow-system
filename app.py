@@ -2,7 +2,7 @@
 
 import streamlit as st
 
-from agentflow import memory, service, store
+from agentflow import documents, memory, service, store
 from agentflow.config import get_settings
 from agentflow.report import build_report, report_name
 
@@ -59,18 +59,21 @@ def sidebar() -> None:
             st.text_area("What should the team work on?", key="goal")
             st.form_submit_button("Start", type="primary", on_click=start_run, width="stretch")
         with st.expander("Documents"):
-            documents()
+            documents_panel()
         runs_list()
 
 
-def documents() -> None:
+def documents_panel() -> None:
     uploads = st.file_uploader(
-        "Add text or Markdown files", type=["txt", "md"], accept_multiple_files=True
+        "Add text, Markdown or PDF files", type=documents.FILE_TYPES, accept_multiple_files=True
     )
     if st.button("Add to documents", disabled=not uploads):
         for upload in uploads:
-            memory.add_document(upload.name, upload.getvalue().decode("utf-8", errors="replace"))
-        st.success(f"Added {len(uploads)} file(s).")
+            try:
+                with st.spinner(f"Reading {upload.name}"):
+                    st.success(str(documents.add_file(upload.name, upload.getvalue())))
+            except documents.UnreadableFile as error:
+                st.error(str(error))
     for name in memory.list_documents():
         st.caption(name)
 
