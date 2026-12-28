@@ -1,13 +1,14 @@
-from conftest import draft
+import pytest
+from conftest import ACCEPT, draft
 from langchain_core.messages import AIMessage
 
-from agentflow import agents
-from agentflow.agents import Plan, Step
+from agentflow import agents, service, store
+from agentflow.agents import Draft, Plan, Step
 
 
 def do_step(agent="analyst"):
     calls = []
-    result = agents.do_step(
+    result, _ = agents.do_step(
         {"agent": agent, "task": "Work it out"},
         goal="Goal",
         earlier=[],
@@ -47,5 +48,38 @@ def test_invalid_draft_is_sent_back(script):
 
 def test_plan_always_ends_with_the_writer(script):
     script(plans=[Plan(steps=[Step(agent="researcher", task="Look")], question="")])
-    plan = agents.make_plan("Goal", [], [])
+    plan = agents.make_plan("Goal", [], [], [])
     assert [step.agent for step in plan.steps] == ["researcher", "writer"]
+
+
+def test_supervisor_sees_what_the_tools_returned(script):
+    turns = [tool_call("calculate", expression="6 * 7"), draft("It is 42"), draft("Done")]
+    steps = [Step(agent="analyst", task="Work it out"), Step(agent="writer", task="Write")]
+    model = script(plans=[Plan(steps=steps, question="")], turns=turns, reviews=[ACCEPT, ACCEPT])
+    service.execute_run(store.create_run("Goal"))
+    assert "## What the agent found\ncalculate(6 * 7)\n42" in model.prompts[3]
+    assert "What the agent found" not in model.prompts[5]
+
+
+def test_plan_with_steps_does_not_wait_for_an_answer(script):
+    steps = [Step(agent="writer", task="Write")]
+    script(plans=[Plan(steps=steps, question="Shall I start?")])
+    assert agents.make_plan("Goal", ["notes.md"], [], []).question == ""
+
+
+@pytest.mark.parametrize("nothing", ["None", "n/a", " none. ", None])
+def test_question_that_says_nothing_is_empty(nothing):
+    assert Draft(output="Done", confidence=1, question=nothing).question == ""
+    assert Plan(steps=[], question=nothing).question == ""
+
+
+def test_agent_is_told_when_its_last_turn_comes(script):
+    search = tool_call("search_documents", query="x")
+    model = script(turns=[search, search, draft("What I have")])
+    assert do_step()[0].output == "What I have"
+    assert model.prompts[2] == agents.LAST_TURN
+
+
+def test_step_without_a_task_gets_the_goal(script):
+    script(plans=[Plan(steps=[Step(agent="writer", task=" ")], question="")])
+    assert agents.make_plan("Goal", [], [], []).steps[0].task == "Goal"

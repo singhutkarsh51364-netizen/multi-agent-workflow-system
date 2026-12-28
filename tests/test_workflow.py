@@ -75,6 +75,16 @@ def test_answer_is_used_and_can_be_followed_by_another_question(script):
     assert "Pune" in memory.recall("Test goal")[0]
 
 
+def test_agent_that_was_just_helped_goes_to_the_supervisor(script):
+    model = script(
+        turns=[draft(question="Who won?"), draft("Mumbai won", question="Are you sure?")],
+        reviews=[ACCEPT],
+    )
+    finished = reply(run().id, "answer", "Mumbai")
+    assert (finished.status, finished.answer) == ("done", "Mumbai won")
+    assert "The human has answered your question" in model.prompts[2]
+
+
 def test_approve_keeps_the_draft(script):
     script(turns=[draft("Good enough", confidence=0.1)])
     finished = reply(run().id, "approve")

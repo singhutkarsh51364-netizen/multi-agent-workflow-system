@@ -7,11 +7,14 @@ x-agentflow: &agentflow
   env_file:
     - path: .env
       required: false
+  extra_hosts: ["host.docker.internal:host-gateway"]
   environment:
     DATABASE_URL: postgresql+psycopg://agentflow:agentflow@postgres:5432/agentflow
     REDIS_URL: redis://redis:6379/0
     CHROMA_URL: http://chroma:8000
     QUEUE: celery
+    # Ollama runs on your computer, outside Docker.
+    OLLAMA_URL: http://host.docker.internal:11434
 
 services:
   app:

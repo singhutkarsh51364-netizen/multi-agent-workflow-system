@@ -16,6 +16,8 @@ from langgraph.types import Command, interrupt
 from agentflow import agents, memory
 from agentflow.config import get_settings
 
+MAX_DOCUMENT_NAMES = 50
+USE_ANSWER = "The human has answered your question. Finish the step with what they told us."
 USE_JUDGEMENT = "Go ahead with your best judgement, and state any assumption you make."
 
 
@@ -26,8 +28,10 @@ class State(TypedDict, total=False):
     plan: list[dict]
     results: list[dict]  # accepted work, one entry per finished step
     draft: str  # work on the current step that is not accepted yet
+    findings: str  # what the agent's tools returned while it worked on the draft
     feedback: str
     revisions: int
+    answered: bool  # the human has already helped with the current step
     question: str
     answer: str
     stopped: bool
@@ -45,7 +49,12 @@ def recall(state: State) -> State:
 
 
 def plan(state: State) -> Command[Literal["work", "human"]]:
-    made = agents.make_plan(state["goal"], state["memories"], state["human_notes"])
+    made = agents.make_plan(
+        state["goal"],
+        documents=memory.list_documents()[:MAX_DOCUMENT_NAMES],
+        memories=state["memories"],
+        human_notes=state["human_notes"],
+    )
     if made.question:
         return Command(goto="human", update={"question": made.question})
 
@@ -59,7 +68,7 @@ def work(state: State) -> Command[Literal["review", "human"]]:
     settings = get_settings()
     step = _current_step(state)
     log("start", step["agent"], step["task"])
-    draft = agents.do_step(
+    draft, findings = agents.do_step(
         step,
         goal=state["goal"],
         earlier=state["results"],
@@ -73,11 +82,14 @@ def work(state: State) -> Command[Literal["review", "human"]]:
     if draft.output:
         log("draft", step["agent"], f"{draft.output}\n\nConfidence: {draft.confidence:.0%}")
 
-    unsure = draft.confidence < settings.confidence_threshold
-    if draft.question or unsure or not draft.output:
+    update = {"draft": draft.output, "findings": findings}
+    unsure = draft.question or draft.confidence < settings.confidence_threshold
+    # Someone who has just helped shouldn't be asked again straight away. From then on the
+    # supervisor looks at the work first, and can still escalate it.
+    if not draft.output or (unsure and not state.get("answered")):
         question = draft.question or "I'm not confident in this result. Can you check it?"
-        return Command(goto="human", update={"draft": draft.output, "question": question})
-    return Command(goto="review", update={"draft": draft.output})
+        return Command(goto="human", update={**update, "question": question})
+    return Command(goto="review", update=update)
 
 
 def review(state: State) -> Command[Literal["work", "human", "remember"]]:
@@ -86,6 +98,7 @@ def review(state: State) -> Command[Literal["work", "human", "remember"]]:
         goal=state["goal"],
         earlier=state["results"],
         human_notes=state["human_notes"],
+        findings=state.get("findings", ""),
         output=state["draft"],
     )
     log("review", "supervisor", f"{result.verdict.capitalize()}. {result.feedback}".strip())
@@ -124,7 +137,9 @@ def human(state: State) -> Command[Literal["plan", "work", "remember", "__end__"
     if not state["plan"]:
         return Command(goto="plan", update=update)
     # The agent tries again with the answer, and gets its full number of revisions back.
-    return Command(goto="work", update={**update, "feedback": "", "revisions": 0})
+    return Command(
+        goto="work", update={**update, "feedback": USE_ANSWER, "revisions": 0, "answered": True}
+    )
 
 
 def remember(state: State) -> State:
@@ -140,7 +155,14 @@ def _current_step(state: State) -> dict:
 
 
 def _fresh_step() -> dict:
-    return {"draft": "", "feedback": "", "revisions": 0, "question": ""}
+    return {
+        "draft": "",
+        "findings": "",
+        "feedback": "",
+        "revisions": 0,
+        "answered": False,
+        "question": "",
+    }
 
 
 def _accept_draft(state: State) -> Command:

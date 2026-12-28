@@ -55,7 +55,7 @@ copy .env.example .env
 On macOS or Linux, use `python3 -m venv .venv`, `.venv/bin/python` and `cp`.
 
 It starts in **demo mode**, with scripted replies instead of an AI, so you can see the whole flow
-without an API key. Try these goals:
+without an API key. For real answers, see [Free AI on your own PC](#free-ai-on-your-own-pc). Try these goals:
 
 - `What is the remote work budget?` finds a sample document and finishes on its own.
 - `What is the hotel limit in Mumbai?` finds its answer on page 2 of a sample PDF.
@@ -89,7 +89,36 @@ the tools used, the supervisor's checks and your own replies. In the terminal, a
 | `No module named 'chromadb'` | The install step stopped before it finished. Run it again and read its last lines. |
 | `py -3.13` finds no Python | Install it with `winget install Python.Python.3.13`, then open a new terminal. |
 
-## Use a real model
+## Free AI on your own PC
+
+[Ollama](https://ollama.com) runs an AI model on your computer. It needs no key and no account, and
+your goals and documents don't leave the PC (Wikipedia searches do go online). In PowerShell:
+
+```powershell
+winget install Ollama.Ollama
+```
+
+Open a new terminal, then download the model once (about 3.4 GB) and check that it answers:
+
+```powershell
+ollama pull qwen3.5:4b
+ollama run qwen3.5:4b "Say hello"
+```
+
+Then change one line in `.env` and restart the app:
+
+```ini
+LLM_PROVIDER=ollama
+```
+
+The model needs about 4 GB of free memory, so close heavy apps on a PC with 8 GB. On a laptop
+without a graphics card, a question takes about 2 to 5 minutes.
+
+A small model makes more mistakes than a paid one, and its supervisor can miss a wrong sum or a
+missing part, so check answers that matter. If you have 16 GB of memory, a bigger model such as
+`LLM_MODEL=qwen3.5:9b` should do better. Download it first, with `ollama pull qwen3.5:9b`.
+
+## Use a paid model
 
 Set these in `.env` and restart the app. API calls cost money, and one run makes several.
 
@@ -137,7 +166,7 @@ and database all set to `agentflow`. SQL Server Management Studio only opens SQL
 | `agentflow/service.py` | Starts, resumes and retries runs |
 | `agentflow/report.py` | Turns a run into a Markdown report |
 | `agentflow/worker.py` | The Celery worker |
-| `agentflow/llm.py` | Connects to Anthropic or OpenAI |
+| `agentflow/llm.py` | Connects to Ollama, Anthropic or OpenAI |
 | `agentflow/demo.py` | The scripted model for demo mode |
 | `app.py` | The Streamlit app |
 

@@ -15,6 +15,7 @@ dependencies = [
     "langgraph-checkpoint-postgres>=3.3,<4",
     "langchain-anthropic>=1.9,<2",
     "langchain-openai>=1.8,<2",
+    "langchain-ollama>=1.2,<2",
     "chromadb>=1.5,<2",
     "tokenizers<1",  # chromadb 1.5 breaks with tokenizers 1.0
     "pypdf[crypto]>=7.4,<8",

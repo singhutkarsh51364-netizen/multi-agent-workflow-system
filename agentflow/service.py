@@ -5,7 +5,7 @@ import threading
 
 from langgraph.types import Command
 
-from agentflow import store
+from agentflow import llm, store
 from agentflow.config import get_settings
 from agentflow.graph import build_graph
 
@@ -49,7 +49,7 @@ def execute_run(run_id: str) -> None:
         _advance(run_id)
     except Exception as error:
         logger.exception("Run %s failed", run_id)
-        store.update_run(run_id, status="failed", error=str(error) or type(error).__name__)
+        store.update_run(run_id, status="failed", error=llm.explain(error))
 
 
 def _advance(run_id: str) -> None:

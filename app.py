@@ -54,7 +54,7 @@ def sidebar() -> None:
     with st.sidebar:
         st.title("Agentflow")
         if get_settings().llm_provider == "demo":
-            st.info("Demo mode: replies are scripted. Set LLM_PROVIDER in .env to use a real AI.")
+            st.info("Demo mode: replies are scripted. The README shows how to add a free AI.")
         with st.form("new-run", border=False):
             st.text_area("What should the team work on?", key="goal")
             st.form_submit_button("Start", type="primary", on_click=start_run, width="stretch")

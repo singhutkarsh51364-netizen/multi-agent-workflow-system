@@ -9,10 +9,11 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-    llm_provider: Literal["demo", "anthropic", "openai"] = "demo"
+    llm_provider: Literal["demo", "ollama", "anthropic", "openai"] = "demo"
     llm_model: str = ""
     anthropic_api_key: str = ""
     openai_api_key: str = ""
+    ollama_url: str = "http://localhost:11434"
 
     database_url: str = "sqlite:///data/agentflow.db"
     chroma_url: str = ""
