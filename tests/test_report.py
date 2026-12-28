@@ -1,6 +1,6 @@
 from agentflow import memory, service, store
+from agentflow.database import Run
 from agentflow.report import build_report, report_name
-from agentflow.store import Run
 
 
 def test_report_has_the_answer_and_the_human_reply():

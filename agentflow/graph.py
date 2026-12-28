@@ -37,21 +37,27 @@ class State(TypedDict, total=False):
     stopped: bool
 
 
-def log(kind: str, agent: str, message: str) -> None:
-    get_stream_writer()({"kind": kind, "agent": agent, "message": message})
+def log(kind: str, agent: str, message: str, **progress) -> None:
+    """Add a line to the run's timeline. Progress is saved on the run itself, for the app."""
+    get_stream_writer()({"kind": kind, "agent": agent, "message": message, "progress": progress})
+
+
+def _workspace_id() -> str:
+    return get_config()["configurable"]["workspace_id"]
 
 
 def recall(state: State) -> State:
-    memories = memory.recall(state["goal"])
+    memories = memory.recall(state["goal"], _workspace_id())
     if memories:
         log("memory", "memory", f"Found {len(memories)} similar run(s) from before.")
     return {"memories": memories, "human_notes": [], "plan": [], "results": []}
 
 
 def plan(state: State) -> Command[Literal["work", "human"]]:
+    stored = memory.list_documents(_workspace_id())
     made = agents.make_plan(
         state["goal"],
-        documents=memory.list_documents()[:MAX_DOCUMENT_NAMES],
+        documents=[document.name for document in stored[:MAX_DOCUMENT_NAMES]],
         memories=state["memories"],
         human_notes=state["human_notes"],
     )
@@ -60,14 +66,14 @@ def plan(state: State) -> Command[Literal["work", "human"]]:
 
     steps = [step.model_dump() for step in made.steps]
     lines = [f"{number}. {step['agent']}: {step['task']}" for number, step in enumerate(steps, 1)]
-    log("plan", "planner", "\n".join(lines))
+    log("plan", "planner", "\n".join(lines), plan=steps)
     return Command(goto="work", update={"plan": steps, **_fresh_step()})
 
 
 def work(state: State) -> Command[Literal["review", "human"]]:
     settings = get_settings()
     step = _current_step(state)
-    log("start", step["agent"], step["task"])
+    log("start", step["agent"], step["task"], step=len(state["results"]))
     draft, findings = agents.do_step(
         step,
         goal=state["goal"],
@@ -77,6 +83,7 @@ def work(state: State) -> Command[Literal["review", "human"]]:
         previous_output=state["draft"],
         feedback=state["feedback"],
         max_rounds=settings.max_tool_rounds,
+        workspace_id=_workspace_id(),
         log=log,
     )
     if draft.output:
@@ -145,8 +152,8 @@ def human(state: State) -> Command[Literal["plan", "work", "remember", "__end__"
 def remember(state: State) -> State:
     run_id = get_config()["configurable"]["thread_id"]
     answer = state["results"][-1]["output"]
-    memory.remember(run_id, state["goal"], answer, state["human_notes"])
-    log("done", "memory", "Saved this run to memory.")
+    memory.remember(run_id, state["goal"], answer, state["human_notes"], _workspace_id())
+    log("done", "memory", "Saved this run to memory.", step=len(state["results"]))
     return {"answer": answer}
 
 

@@ -2,7 +2,7 @@
 
 import re
 
-from agentflow.store import Event, Run
+from agentflow.database import Event, Run
 
 LABELS = {
     "plan": "The plan",
@@ -13,14 +13,14 @@ LABELS = {
 }
 
 
-def build_report(run: Run, events: list[Event]) -> str:
+def build_report(run: Run, events: list[Event], people: dict[str, str] | None = None) -> str:
     """The goal and answer, then how the team got there. Drafts are left out to keep it short."""
     started = run.created_at.strftime("%d %B %Y, %H:%M UTC")
     parts = [f"# {_one_line(run.goal)}", f"Started {started}. Status: {run.status}."]
     if run.answer:
         parts.append(f"## Answer\n\n{run.answer}")
 
-    steps = [_step(event) for event in events if event.kind in LABELS]
+    steps = [_step(event, people or {}) for event in events if event.kind in LABELS]
     if steps:
         parts.append("## How the team got there\n\n" + "\n".join(steps))
     return "\n\n".join(parts) + "\n"
@@ -32,8 +32,8 @@ def report_name(run: Run) -> str:
     return f"{words or 'report'}.md"
 
 
-def _step(event: Event) -> str:
-    label = LABELS[event.kind].format(agent=event.agent.capitalize())
+def _step(event: Event, people: dict[str, str]) -> str:
+    label = people.get(event.user_id) or LABELS[event.kind].format(agent=event.agent.capitalize())
     first, *rest = event.message.splitlines() or [""]
     if event.kind == "plan":
         first, rest = "", [first, *rest]

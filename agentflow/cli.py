@@ -1,46 +1,94 @@
-"""Use the agent team from a terminal."""
+"""Start the web app, or use the agent team from a terminal."""
 
 import argparse
+import getpass
 import sys
 from pathlib import Path
 
-from agentflow import documents, service, store
+from agentflow import accounts, documents, service, store
+from agentflow.errors import UserError
 from agentflow.report import build_report
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="agentflow", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
+    serve = commands.add_parser("serve", help="start the web app")
+    serve.add_argument("--host", default="127.0.0.1", help="0.0.0.0 lets other computers connect")
+    serve.add_argument("--port", type=int, default=8000)
     commands.add_parser("init", help="create the database tables")
     run = commands.add_parser("run", help="give the team a goal and follow along here")
     run.add_argument("goal")
     run.add_argument("--save", type=Path, metavar="FILE", help="save a Markdown report")
     add = commands.add_parser("add", help="add text, Markdown or PDF files the agents can search")
     add.add_argument("files", nargs="+", type=Path)
+    for command in (run, add):
+        command.add_argument("--email", help="whose personal workspace to use")
+    reset = commands.add_parser("reset-password", help="set a new password for somebody")
+    reset.add_argument("email")
     args = parser.parse_args()
 
-    if args.command == "add":
-        sys.exit(_add(args.files))
-
+    if args.command == "serve":
+        _serve(args.host, args.port)
+        return
     store.init_db()
-    if args.command == "run":
-        sys.exit(_follow(args.goal, args.save))
+    try:
+        if args.command == "reset-password":
+            _reset_password(args.email)
+        elif args.command == "add":
+            sys.exit(_add(args.files, *_personal_workspace(args.email)))
+        elif args.command == "run":
+            sys.exit(_follow(args.goal, args.save, *_personal_workspace(args.email)))
+    except UserError as error:
+        sys.exit(str(error))
 
 
-def _add(paths: list[Path]) -> int:
+def _serve(host: str, port: int) -> None:
+    import uvicorn
+
+    print(f"Open http://localhost:{port} in your browser. Press Ctrl+C here to stop.", flush=True)
+    uvicorn.run("agentflow.api:app", host=host, port=port, log_level="warning")
+
+
+def _personal_workspace(email: str | None) -> tuple[str, str]:
+    """The workspace and user ids to work as. Both are empty until somebody has an account."""
+    if email:
+        user = accounts.find_user(email)
+        if not user:
+            raise UserError(f"There is no account for {email}.")
+    else:
+        users = accounts.list_users()
+        if not users:
+            return "", ""
+        if len(users) > 1:
+            raise UserError("Several people have an account. Add --email to say who you are.")
+        user = users[0]
+    workspace, _ = accounts.list_workspaces(user.id)[0]
+    return workspace.id, user.id
+
+
+def _reset_password(email: str) -> None:
+    user = accounts.find_user(email)
+    if not user:
+        raise UserError(f"There is no account for {email}.")
+    accounts.change_password(user.id, getpass.getpass(f"New password for {user.name}: "))
+    print("Saved. They are signed out everywhere and can sign in with the new password.")
+
+
+def _add(paths: list[Path], workspace_id: str, user_id: str) -> int:
     failed = False
     for path in paths:
         try:
-            print(documents.add_file(path.name, path.read_bytes()))
+            print(documents.add_file(path.name, path.read_bytes(), workspace_id, user_id))
         except (documents.UnreadableFile, OSError) as error:
             print(error, file=sys.stderr)
             failed = True
     return 1 if failed else 0
 
 
-def _follow(goal: str, save_to: Path | None) -> int:
+def _follow(goal: str, save_to: Path | None, workspace_id: str, user_id: str) -> int:
     """Run a goal in this terminal, without the queue, stopping to ask when an agent is unsure."""
-    run_id = store.create_run(goal)
+    run_id = store.create_run(goal, workspace_id, user_id)
     shown = 0
     while True:
         service.execute_run(run_id)
@@ -56,7 +104,7 @@ def _follow(goal: str, save_to: Path | None) -> int:
         text = input("> ").strip()
         action = text.lower() if text.lower() in ("approve", "stop") else "answer"
         if text:
-            store.save_reply(run_id, {"action": action, "message": text})
+            store.save_reply(run_id, {"action": action, "message": text, "by": user_id})
 
     print(f"\n{'=' * 60}\n{run.answer or run.error or 'Stopped.'}")
     if save_to:

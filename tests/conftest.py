@@ -3,7 +3,7 @@ from types import SimpleNamespace
 import pytest
 from langchain_core.messages import AIMessage
 
-from agentflow import llm, memory, store
+from agentflow import database, llm, memory, store
 from agentflow.agents import Plan, Review, Step
 from agentflow.config import get_settings
 
@@ -17,11 +17,11 @@ def fresh_data(tmp_path, monkeypatch):
     monkeypatch.setenv("CHROMA_URL", "")
     monkeypatch.setenv("EMBEDDINGS", "hash")
     monkeypatch.setenv("QUEUE", "inline")
-    for cached in (get_settings, store._engine, memory._client):
+    for cached in (get_settings, database.engine, memory._client):
         cached.cache_clear()
     store.init_db()
     yield
-    store._engine().dispose()
+    database.engine().dispose()
 
 
 class ScriptedModel:

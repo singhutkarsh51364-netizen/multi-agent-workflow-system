@@ -159,7 +159,7 @@ def test_duplicate_job_does_nothing(script):
 def test_only_waiting_runs_take_replies(script):
     script(turns=[draft()], reviews=[ACCEPT])
     finished = run()
-    with pytest.raises(ValueError, match="not waiting"):
+    with pytest.raises(ValueError, match="no longer waiting"):
         service.reply_to_run(finished.id, "approve")
     with pytest.raises(ValueError, match="retried"):
         service.retry_run(finished.id)

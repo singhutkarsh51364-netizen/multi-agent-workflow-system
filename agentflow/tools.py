@@ -3,9 +3,10 @@
 import ast
 import operator
 from datetime import date
+from typing import Annotated
 
 import httpx
-from langchain_core.tools import BaseTool, tool
+from langchain_core.tools import BaseTool, InjectedToolArg, tool
 
 from agentflow import memory
 
@@ -27,9 +28,9 @@ OPERATORS = {
 
 
 @tool
-def search_documents(query: str) -> str:
+def search_documents(query: str, workspace_id: Annotated[str, InjectedToolArg]) -> str:
     """Search the documents the user has uploaded. Try this before any outside source."""
-    matches = memory.search_documents(query)
+    matches = memory.search_documents(query, workspace_id)
     if not matches:
         return "No matching documents."
     return "\n\n".join(f"[{match.source}]\n{match.text}" for match in matches)
@@ -97,12 +98,16 @@ def _evaluate(node: ast.expr) -> int | float:
     raise ValueError("Only numbers and + - * / // % ** are allowed.")
 
 
-def run_tool(call: dict, tools: list[BaseTool]) -> str:
+def run_tool(call: dict, tools: list[BaseTool], workspace_id: str) -> str:
     """Run one tool call. Failures go back to the agent as text, so it can try something else."""
     by_name = {item.name: item for item in tools}
     if call["name"] not in by_name:
         return f"Error: there is no tool called {call['name']}."
+    chosen, args = by_name[call["name"]], dict(call["args"])
+    if "workspace_id" in chosen.get_input_schema().model_fields:
+        # Set here and hidden from the model, so an agent can't reach another team's documents.
+        args["workspace_id"] = workspace_id
     try:
-        return str(by_name[call["name"]].invoke(call["args"]))
+        return str(chosen.invoke(args))
     except Exception as error:
         return f"Error: {error}"

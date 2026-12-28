@@ -153,6 +153,7 @@ def do_step(
     previous_output: str,
     feedback: str,
     max_rounds: int,
+    workspace_id: str,
     log: Log,
 ) -> tuple[Draft, str]:
     """Let a specialist use its tools until it hands in a draft. Also returns what it found."""
@@ -201,7 +202,7 @@ def do_step(
             else:
                 label = f"{call['name']}({_arguments(call['args'])})"
                 log("tool", name, label)
-                result = tools.run_tool(call, specialist.tools)
+                result = tools.run_tool(call, specialist.tools, workspace_id)
                 findings.append(f"{label}\n{result}")
             messages.append(ToolMessage(result, tool_call_id=call["id"]))
 

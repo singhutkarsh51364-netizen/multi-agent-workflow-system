@@ -1,7 +1,12 @@
 # Multi-Agent Workflow System
 
-Give a goal to a small team of AI agents. They plan the work, use tools, remember earlier runs,
+Give a goal to a small group of AI agents. They plan the work, use tools, remember earlier runs,
 check each other, and stop to ask you when they are not sure.
+
+It is made for company teams. People sign in, see who else is there, share runs and documents, and
+anyone in the team can answer when the agents get stuck. It works just as well for one person.
+
+![A team's workspace, with its runs and who is there](docs/team.png)
 
 ```mermaid
 flowchart LR
@@ -49,8 +54,11 @@ py -3.13 -m venv .venv
 .venv\Scripts\python -m pip install -e ".[dev]"
 copy .env.example .env
 .venv\Scripts\python -m agentflow add samples\remote-work-policy.md samples\travel-policy.pdf
-.venv\Scripts\python -m streamlit run app.py
+.venv\Scripts\python -m agentflow serve
 ```
+
+Open http://localhost:8000 and create an account. The first account gets any runs and documents that
+were added before, so make your own first.
 
 On macOS or Linux, use `python3 -m venv .venv`, `.venv/bin/python` and `cp`.
 
@@ -63,8 +71,48 @@ without an API key. For real answers, see [Free AI on your own PC](#free-ai-on-y
 
 The first search downloads a small embedding model (about 80 MB) that runs on your computer.
 
+## Work as a team
+
+1. Open the workspace menu at the top left and choose **Create a team**.
+2. On the **Team** page, copy the invite link and send it to your colleagues.
+3. They open the link, create an account, and are in.
+
+Everyone in a team sees the same runs and documents, who is online, who started what, and who
+answered the agents. Each team has its own documents and memory, so the agents never use one team's
+files for another. Everybody also has a personal workspace that nobody else can see.
+
+Owners can invite and remove people, choose other owners and rename the team. After removing
+somebody, make a new invite link so that the old one stops working.
+
+If somebody forgets their password, run this on the computer that runs the app:
+`.venv\Scripts\python -m agentflow reset-password name@company.com`
+
+### Let other computers connect
+
+The app only answers your own computer until you say otherwise. For colleagues **on the same
+network**, such as the office Wi-Fi:
+
+```powershell
+.venv\Scripts\python -m agentflow serve --host 0.0.0.0
+```
+
+1. If Windows asks about the firewall, allow Python on private networks.
+2. Run `ipconfig` and find your **IPv4 Address**, for example `192.168.1.20`.
+3. Open `http://192.168.1.20:8000` yourself, and copy the invite link from there.
+
+Your computer has to stay on. This connection is not encrypted, so use it only on a network you
+trust. Set `OPEN_SIGNUP=false` in `.env` to allow new accounts only through an invite link.
+
+For colleagues **somewhere else**, run the [full stack](#run-the-full-stack) on a server, behind a
+web server that adds https, such as [Caddy](https://caddyserver.com). Set `FORWARDED_ALLOW_IPS` to
+that web server's address, so the app knows the connection is encrypted. Change the database
+password in `docker-compose.yml` first.
+
+## Use it from the terminal
+
 You can also press F5 in VS Code, or stay in the terminal with
-`.venv\Scripts\python -m agentflow run "your goal"`.
+`.venv\Scripts\python -m agentflow run "your goal"`. It uses your personal workspace. When several
+people have an account, add `--email you@company.com`.
 
 ## Add your own documents
 
@@ -139,7 +187,7 @@ On a laptop the project uses SQLite and local files. With
 docker compose up --build
 ```
 
-Then open http://localhost:8501.
+Then open http://localhost:8000.
 
 | Part | Laptop | Docker |
 | --- | --- | --- |
@@ -162,19 +210,36 @@ and database all set to `agentflow`. SQL Server Management Studio only opens SQL
 | `agentflow/tools.py` | Document search, Wikipedia, calculator and date |
 | `agentflow/memory.py` | Long-term memory and documents in Chroma |
 | `agentflow/documents.py` | Reads text, Markdown and PDF files |
+| `agentflow/api.py` | The web server, and who may see what |
+| `agentflow/accounts.py` | People, passwords, teams and invites |
+| `agentflow/database.py` | The database tables, and upgrades from older versions |
 | `agentflow/store.py` | Runs and history in the database |
 | `agentflow/service.py` | Starts, resumes and retries runs |
 | `agentflow/report.py` | Turns a run into a Markdown report |
 | `agentflow/worker.py` | The Celery worker |
 | `agentflow/llm.py` | Connects to Ollama, Anthropic or OpenAI |
 | `agentflow/demo.py` | The scripted model for demo mode |
-| `app.py` | The Streamlit app |
+| `web/src/` | The React app that people see |
+| `agentflow/web/` | The same app, built. Don't edit it by hand. |
 
 Run the tests with `.venv\Scripts\python -m pytest`. They need no API key.
 
+You need [Node.js](https://nodejs.org) 22 only to change the web app. Keep `agentflow serve` running,
+and in a second terminal:
+
+```powershell
+cd web
+npm install
+npm run dev
+```
+
+Vite prints the address to open. Run `npm run build` before you commit, which updates
+`agentflow/web`.
+
 ## Limits
 
-- There is no sign-in. Anyone who can open the app sees every run, so keep it on your computer.
+- There are no emails yet. You send invite links yourself, and email addresses are not checked.
+- Everybody in a team can delete its documents.
 - If a worker dies in the middle of a run, "Try again" appears after ten minutes.
 - A retried stage starts again from its beginning, so its model calls are paid for twice.
 
@@ -186,4 +251,5 @@ Run the tests with `.venv\Scripts\python -m pytest`. They need no API key.
 - [ ] Let people edit the plan before work starts
 - [ ] Run independent steps at the same time
 - [ ] Score answers against a set of example goals
-- [ ] Add sign-in, so each person sees only their own runs
+- [x] Add sign-in, teams and a new interface
+- [ ] Let teammates comment on a run

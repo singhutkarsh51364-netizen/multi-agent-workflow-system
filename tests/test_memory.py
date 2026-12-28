@@ -14,7 +14,7 @@ def test_adding_a_document_again_replaces_it():
     assert [match.text for match in memory.search_documents("budget figures")] == [
         "New budget figures"
     ]
-    assert memory.list_documents() == ["notes.md"]
+    assert [document.name for document in memory.list_documents()] == ["notes.md"]
 
 
 def test_unrelated_memories_are_not_recalled():

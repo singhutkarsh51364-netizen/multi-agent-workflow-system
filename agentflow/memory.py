@@ -4,6 +4,7 @@ import hashlib
 import math
 import re
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from functools import lru_cache
 from urllib.parse import urlparse
 
@@ -25,6 +26,14 @@ MAX_DISTANCE = {"documents": 0.85, "memories": 0.75}
 class Match:
     text: str
     source: str
+
+
+@dataclass
+class Document:
+    name: str
+    pages: int  # 0 for files that have no pages
+    added_by: str
+    added_at: str
 
 
 class HashEmbedding(EmbeddingFunction[Documents]):
@@ -79,7 +88,9 @@ def _collection(name: str):
     )
 
 
-def remember(run_id: str, goal: str, answer: str, human_notes: list[str]) -> None:
+def remember(
+    run_id: str, goal: str, answer: str, human_notes: list[str], workspace_id: str = ""
+) -> None:
     """Save a finished run so that later runs on a similar goal can use it."""
     text = f"Goal: {goal}\n"
     if human_notes:
@@ -89,46 +100,96 @@ def remember(run_id: str, goal: str, answer: str, human_notes: list[str]) -> Non
     _collection("memories").upsert(
         ids=[run_id],
         documents=[" ".join([goal, *human_notes])],
-        metadatas=[{"memory": text}],
+        metadatas=[{"memory": text, "workspace": workspace_id}],
     )
 
 
-def recall(goal: str, limit: int = 3) -> list[str]:
-    return [metadata["memory"] for _, metadata in _search("memories", goal, limit)]
+def recall(goal: str, workspace_id: str = "", limit: int = 3) -> list[str]:
+    found = _search("memories", goal, workspace_id, limit)
+    return [metadata["memory"] for _, metadata in found]
 
 
-def add_document(name: str, pages: list[str], numbered: bool = False) -> None:
+def add_document(
+    name: str,
+    pages: list[str],
+    workspace_id: str = "",
+    added_by: str = "",
+    numbered: bool = False,
+) -> None:
     """Store a document for searching. Adding the same name again replaces the old one."""
+    shared = {
+        "source": name,
+        "workspace": workspace_id,
+        "pages": len(pages) if numbered else 0,
+        "added_by": added_by,
+        "added_at": datetime.now(UTC).isoformat(),
+    }
     chunks = [
-        (chunk, {"source": name, "page": number if numbered else 0})
+        (chunk, {**shared, "page": number if numbered else 0})
         for number, page in enumerate(pages, start=1)
         for chunk in split_text(page)
     ]
-    collection = _collection("documents")
-    collection.delete(where={"source": name})
-    prefix = hashlib.sha256(name.encode()).hexdigest()[:16]
+    delete_document(name, workspace_id)
+    prefix = hashlib.sha256(f"{workspace_id}/{name}".encode()).hexdigest()[:16]
     for start in range(0, len(chunks), BATCH_SIZE):
         batch = chunks[start : start + BATCH_SIZE]
-        collection.upsert(
+        _collection("documents").upsert(
             ids=[f"{prefix}-{start + index}" for index in range(len(batch))],
             documents=[text for text, _ in batch],
             metadatas=[metadata for _, metadata in batch],
         )
 
 
-def search_documents(query: str, limit: int = 4) -> list[Match]:
-    return [Match(text, _source(meta)) for text, meta in _search("documents", query, limit)]
+def delete_document(name: str, workspace_id: str = "") -> None:
+    where = {"source": name}
+    if workspace_id:
+        where = {"$and": [where, {"workspace": workspace_id}]}
+    _collection("documents").delete(where=where)
+
+
+def search_documents(query: str, workspace_id: str = "", limit: int = 4) -> list[Match]:
+    found = _search("documents", query, workspace_id, limit)
+    return [Match(text, _source(metadata)) for text, metadata in found]
+
+
+def list_documents(workspace_id: str = "") -> list[Document]:
+    stored = _collection("documents").get(where=_only(workspace_id), include=["metadatas"])
+    found = {
+        metadata["source"]: Document(
+            name=metadata["source"],
+            pages=metadata.get("pages", 0),
+            added_by=metadata.get("added_by", ""),
+            added_at=metadata.get("added_at", ""),
+        )
+        for metadata in stored["metadatas"]
+    }
+    return [found[name] for name in sorted(found)]
+
+
+def move_unowned(workspace_id: str) -> None:
+    """Give everything stored before there were accounts to one workspace."""
+    for name in ("documents", "memories"):
+        collection = _collection(name)
+        stored = collection.get(include=["metadatas"])
+        rows = zip(stored["ids"], stored["metadatas"], strict=True)
+        unowned = [(id_, metadata) for id_, metadata in rows if not metadata.get("workspace")]
+        for start in range(0, len(unowned), BATCH_SIZE):
+            batch = unowned[start : start + BATCH_SIZE]
+            collection.update(
+                ids=[id_ for id_, _ in batch],
+                metadatas=[{**metadata, "workspace": workspace_id} for _, metadata in batch],
+            )
+
+
+def _only(workspace_id: str) -> dict | None:
+    # No workspace means there are no accounts yet, so everything belongs to the one user.
+    return {"workspace": workspace_id} if workspace_id else None
 
 
 def _source(metadata: dict) -> str:
     # Documents added before PDF support have no page at all.
     page = metadata.get("page")
     return f"{metadata['source']}, page {page}" if page else metadata["source"]
-
-
-def list_documents() -> list[str]:
-    stored = _collection("documents").get(include=["metadatas"])
-    return sorted({metadata["source"] for metadata in stored["metadatas"]})
 
 
 def split_text(text: str, size: int = CHUNK_SIZE) -> list[str]:
@@ -152,7 +213,7 @@ def split_text(text: str, size: int = CHUNK_SIZE) -> list[str]:
     return chunks
 
 
-def _search(name: str, query: str, limit: int) -> list[tuple[str, dict]]:
-    found = _collection(name).query(query_texts=[query], n_results=limit)
+def _search(name: str, query: str, workspace_id: str, limit: int) -> list[tuple[str, dict]]:
+    found = _collection(name).query(query_texts=[query], n_results=limit, where=_only(workspace_id))
     rows = zip(found["documents"][0], found["metadatas"][0], found["distances"][0], strict=True)
     return [(text, metadata) for text, metadata, distance in rows if distance <= MAX_DISTANCE[name]]

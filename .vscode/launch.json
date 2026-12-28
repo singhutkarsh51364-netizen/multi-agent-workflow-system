@@ -5,8 +5,8 @@
       "name": "Web app",
       "type": "debugpy",
       "request": "launch",
-      "module": "streamlit",
-      "args": ["run", "app.py"]
+      "module": "agentflow",
+      "args": ["serve"]
     },
     {
       "name": "Run a goal in the terminal",

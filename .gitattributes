@@ -1,0 +1,2 @@
+# Built from web/. Kept byte for byte, so Windows does not change the line endings.
+agentflow/web/** -text linguist-generated

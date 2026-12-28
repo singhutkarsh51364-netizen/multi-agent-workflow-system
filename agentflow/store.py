@@ -1,72 +1,14 @@
 """Runs and their history, in PostgreSQL (or SQLite on a laptop)."""
 
-import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import UTC, datetime, timedelta
-from functools import lru_cache
 
 from langgraph.checkpoint.postgres import PostgresSaver
 from langgraph.checkpoint.sqlite import SqliteSaver
-from sqlalchemy import JSON, ForeignKey, String, Text, create_engine, make_url, or_, select, update
-from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
+from sqlalchemy import func, make_url, or_, select, update
 
 from agentflow.config import get_settings
-
-# After this long without news, assume the worker died and let the user retry.
-STALE_AFTER = timedelta(minutes=10)
-
-
-def _now() -> datetime:
-    # SQLite can't store time zones, so every time in the database is plain UTC.
-    return datetime.now(UTC).replace(tzinfo=None)
-
-
-class Base(DeclarativeBase):
-    pass
-
-
-class Run(Base):
-    """One goal. Status is queued, running, waiting, done, stopped or failed."""
-
-    __tablename__ = "runs"
-
-    id: Mapped[str] = mapped_column(String(36), primary_key=True)
-    goal: Mapped[str] = mapped_column(Text)
-    status: Mapped[str] = mapped_column(String(20), default="queued", index=True)
-    question: Mapped[str] = mapped_column(Text, default="")
-    draft: Mapped[str] = mapped_column(Text, default="")
-    reply: Mapped[dict | None] = mapped_column(JSON, default=None)
-    answer: Mapped[str] = mapped_column(Text, default="")
-    error: Mapped[str] = mapped_column(Text, default="")
-    created_at: Mapped[datetime] = mapped_column(default=_now)
-    updated_at: Mapped[datetime] = mapped_column(default=_now)
-
-    @property
-    def can_retry(self) -> bool:
-        stuck = self.status in ("queued", "running") and self.updated_at < _now() - STALE_AFTER
-        return self.status == "failed" or stuck
-
-
-class Event(Base):
-    """One line in a run's timeline."""
-
-    __tablename__ = "events"
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    run_id: Mapped[str] = mapped_column(ForeignKey("runs.id"), index=True)
-    kind: Mapped[str] = mapped_column(String(20))
-    agent: Mapped[str] = mapped_column(String(20))
-    message: Mapped[str] = mapped_column(Text)
-    created_at: Mapped[datetime] = mapped_column(default=_now)
-
-
-@lru_cache
-def _engine():
-    settings = get_settings()
-    if not settings.uses_postgres:
-        settings.data_dir.mkdir(parents=True, exist_ok=True)
-    return create_engine(settings.database_url, pool_pre_ping=True)
+from agentflow.database import STALE_AFTER, Event, Run, create_tables, now, open_session
 
 
 @contextmanager
@@ -83,37 +25,49 @@ def open_checkpointer() -> Iterator[PostgresSaver | SqliteSaver]:
 
 
 def init_db() -> None:
-    Base.metadata.create_all(_engine())
+    create_tables()
     with open_checkpointer() as checkpointer:
         checkpointer.setup()
 
 
-def create_run(goal: str) -> str:
-    run_id = str(uuid.uuid4())
-    with Session(_engine()) as session, session.begin():
-        session.add(Run(id=run_id, goal=goal))
-    return run_id
+def create_run(goal: str, workspace_id: str = "", user_id: str = "") -> str:
+    run = Run(goal=goal, workspace_id=workspace_id, created_by=user_id)
+    with open_session() as session, session.begin():
+        session.add(run)
+    return run.id
 
 
 def get_run(run_id: str) -> Run | None:
-    with Session(_engine()) as session:
+    with open_session() as session:
         return session.get(Run, run_id)
 
 
-def list_runs(limit: int = 30) -> list[Run]:
-    with Session(_engine()) as session:
-        return list(session.scalars(select(Run).order_by(Run.created_at.desc()).limit(limit)))
+def list_runs(workspace_id: str, limit: int = 100) -> list[Run]:
+    """Newest first."""
+    newest = select(Run).filter_by(workspace_id=workspace_id).order_by(Run.created_at.desc())
+    with open_session() as session:
+        return list(session.scalars(newest.limit(limit)))
+
+
+def count_waiting(workspace_ids: list[str]) -> dict[str, int]:
+    """How many runs need a person, for each workspace that has any."""
+    waiting = select(Run.workspace_id, func.count()).where(
+        Run.workspace_id.in_(workspace_ids), Run.status == "waiting"
+    )
+    with open_session() as session:
+        return dict(session.execute(waiting.group_by(Run.workspace_id)).all())
 
 
 def list_events(run_id: str) -> list[Event]:
-    with Session(_engine()) as session:
+    with open_session() as session:
         return list(session.scalars(select(Event).filter_by(run_id=run_id).order_by(Event.id)))
 
 
-def add_event(run_id: str, kind: str, agent: str, message: str) -> None:
-    with Session(_engine()) as session, session.begin():
-        session.add(Event(run_id=run_id, kind=kind, agent=agent, message=message))
-        session.execute(update(Run).where(Run.id == run_id).values(updated_at=_now()))
+def add_event(run_id: str, kind: str, agent: str, message: str, user_id: str = "") -> None:
+    event = Event(run_id=run_id, kind=kind, agent=agent, message=message, user_id=user_id)
+    with open_session() as session, session.begin():
+        session.add(event)
+        session.execute(update(Run).where(Run.id == run_id).values(updated_at=now()))
 
 
 def update_run(run_id: str, **values) -> None:
@@ -126,16 +80,16 @@ def claim_run(run_id: str) -> bool:
 
 
 def save_reply(run_id: str, reply: dict) -> bool:
-    """Put a waiting run back in the queue with the human's reply."""
+    """Put a waiting run back in the queue with the human's reply. The first reply wins."""
     return _change(Run.id == run_id, Run.status == "waiting", status="queued", reply=reply)
 
 
 def requeue_run(run_id: str) -> bool:
-    stuck = Run.status.in_(("queued", "running")) & (Run.updated_at < _now() - STALE_AFTER)
+    stuck = Run.status.in_(("queued", "running")) & (Run.updated_at < now() - STALE_AFTER)
     return _change(Run.id == run_id, or_(Run.status == "failed", stuck), status="queued")
 
 
 def _change(*conditions, **values) -> bool:
-    with Session(_engine()) as session, session.begin():
-        result = session.execute(update(Run).where(*conditions).values(updated_at=_now(), **values))
+    with open_session() as session, session.begin():
+        result = session.execute(update(Run).where(*conditions).values(updated_at=now(), **values))
         return result.rowcount == 1

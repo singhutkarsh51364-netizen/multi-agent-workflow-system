@@ -1,7 +1,7 @@
 import httpx
 import pytest
 
-from agentflow import tools
+from agentflow import memory, tools
 
 
 @pytest.mark.parametrize(
@@ -18,7 +18,7 @@ def test_calculate(expression, expected):
 )
 def test_calculate_problems_become_messages(expression):
     call = {"name": "calculate", "args": {"expression": expression}}
-    assert tools.run_tool(call, [tools.calculate]).startswith("Error:")
+    assert tools.run_tool(call, [tools.calculate], "").startswith("Error:")
 
 
 def fake_wikipedia(monkeypatch, body):
@@ -41,3 +41,11 @@ def test_wikipedia_results_are_in_search_order(monkeypatch):
 def test_wikipedia_without_results(monkeypatch):
     fake_wikipedia(monkeypatch, {"batchcomplete": True})
     assert tools.search_wikipedia.invoke({"query": "x"}) == "No matching articles."
+
+
+def test_an_agent_cannot_choose_another_workspace():
+    memory.add_document("secret.md", ["Salary budget"], "team-a")
+    call = {"name": "search_documents", "args": {"query": "budget", "workspace_id": "team-a"}}
+    assert "Salary" not in tools.run_tool(call, [tools.search_documents], "team-b")
+    assert "Salary" in tools.run_tool(call, [tools.search_documents], "team-a")
+    assert "workspace_id" not in tools.search_documents.tool_call_schema.model_json_schema()

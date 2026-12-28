@@ -9,8 +9,7 @@ RUN useradd --create-home agentflow \
 COPY pyproject.toml README.md ./
 COPY agentflow ./agentflow
 RUN pip install --no-cache-dir -e .
-COPY app.py ./
 
 USER agentflow
-EXPOSE 8501
-CMD ["streamlit", "run", "app.py", "--server.address=0.0.0.0", "--server.headless=true"]
+EXPOSE 8000
+CMD ["agentflow", "serve", "--host", "0.0.0.0"]

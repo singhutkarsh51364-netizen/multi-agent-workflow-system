@@ -8,11 +8,12 @@ from pypdf import PdfReader
 from pypdf.errors import PyPdfError
 
 from agentflow import memory
+from agentflow.errors import UserError
 
 FILE_TYPES = ["txt", "md", "pdf"]
 
 
-class UnreadableFile(ValueError):
+class UnreadableFile(UserError):
     """The file can't be used. The message says why, in words for the person who added it."""
 
 
@@ -31,7 +32,7 @@ class Added:
         return text
 
 
-def add_file(name: str, data: bytes) -> Added:
+def add_file(name: str, data: bytes, workspace_id: str = "", user_id: str = "") -> Added:
     """Read a file and store its text for the agents to search."""
     file_type = PurePath(name).suffix.lower().lstrip(".")
     if file_type not in FILE_TYPES:
@@ -44,7 +45,7 @@ def add_file(name: str, data: bytes) -> Added:
         reason = "It may be a scan, which is only a picture of text." if is_pdf else ""
         raise UnreadableFile(f"{name} was not added, because it has no text. {reason}".strip())
 
-    memory.add_document(name, pages, numbered=is_pdf)
+    memory.add_document(name, pages, workspace_id, added_by=user_id, numbered=is_pdf)
     return Added(name, pages=len(pages) if is_pdf else 0, empty_pages=empty)
 
 

@@ -24,6 +24,9 @@ class Settings(BaseSettings):
     queue: Literal["inline", "celery"] = "inline"
     redis_url: str = "redis://localhost:6379/0"
 
+    # False means new people need an invite link. The first account can always be created.
+    open_signup: bool = True
+
     confidence_threshold: float = Field(default=0.6, ge=0, le=1)
     max_revisions: int = Field(default=2, ge=0)
     max_tool_rounds: int = Field(default=6, ge=1)

@@ -1,4 +1,4 @@
-# The full stack: docker compose up --build, then open http://localhost:8501
+# The full stack: docker compose up --build, then open http://localhost:8000
 # Ports are open to this computer only. Change the password before running it anywhere else.
 
 x-agentflow: &agentflow
@@ -19,7 +19,7 @@ x-agentflow: &agentflow
 services:
   app:
     <<: *agentflow
-    ports: ["127.0.0.1:8501:8501"]
+    ports: ["127.0.0.1:8000:8000"]
     volumes: ["models:/home/agentflow/.cache"]
     depends_on: &ready
       setup:

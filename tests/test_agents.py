@@ -17,6 +17,7 @@ def do_step(agent="analyst"):
         previous_output="",
         feedback="",
         max_rounds=3,
+        workspace_id="",
         log=lambda *event: calls.append(event),
     )
     return result, calls
