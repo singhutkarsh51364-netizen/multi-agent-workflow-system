@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import date
 from typing import Annotated, Literal
 
 from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage
@@ -71,7 +72,7 @@ SPECIALISTS: dict[str, Specialist] = {
     "researcher": Specialist(
         "You are the researcher. Find the facts the step needs and name the file and page, or "
         "the web address, each one came from.",
-        [tools.search_documents, tools.search_web, tools.search_wikipedia, tools.todays_date],
+        [tools.search_documents, tools.search_web, tools.search_wikipedia],
     ),
     "analyst": Specialist(
         "You are the analyst. Compare options, spot problems and draw conclusions. "
@@ -123,6 +124,11 @@ LAST_TURN = (
     "This is your last turn. Hand in what you have with the Draft tool, without more searches."
 )
 
+TODAY = """
+Today is {date}. What you learned in training is older than that, so a version, price, date or
+person you haven't heard of can still be right. For anything that changes, go by the newest
+source."""
+
 # Keeps the supervisor's prompt short enough for a small model.
 MAX_FINDINGS = 8_000
 
@@ -131,7 +137,7 @@ def make_plan(goal: str, documents: list[str], memories: list[str], human_notes:
     plan = llm.ask(
         Plan,
         [
-            SystemMessage(PLANNER_PROMPT),
+            _instructions(PLANNER_PROMPT),
             HumanMessage(
                 _sections(
                     ("Goal", goal),
@@ -172,7 +178,7 @@ def do_step(
         allowed = [item for item in allowed if item is not tools.search_web]
     model = llm.get_model().bind_tools([*allowed, Draft])
     messages = [
-        SystemMessage(specialist.instructions + "\n" + SPECIALIST_RULES),
+        _instructions(specialist.instructions + "\n" + SPECIALIST_RULES),
         HumanMessage(
             _sections(
                 ("Overall goal", goal),
@@ -234,7 +240,7 @@ def review(
     return llm.ask(
         Review,
         [
-            SystemMessage(SUPERVISOR_PROMPT),
+            _instructions(SUPERVISOR_PROMPT),
             HumanMessage(
                 _sections(
                     ("Overall goal", goal),
@@ -247,6 +253,11 @@ def review(
             ),
         ],
     )
+
+
+def _instructions(prompt: str) -> SystemMessage:
+    """Models don't know the date, and would look for the latest news of the year they learned."""
+    return SystemMessage(prompt + TODAY.format(date=date.today().strftime("%A, %d %B %Y")))
 
 
 def _same(one: str, other: str) -> bool:

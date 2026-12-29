@@ -2,7 +2,6 @@
 
 import ast
 import operator
-from datetime import date
 from typing import Annotated
 
 import httpx
@@ -73,7 +72,8 @@ def search_wikipedia(query: str) -> str:
 def search_web(query: str) -> str:
     """Search the web for current facts, such as news, prices and opening hours.
 
-    Use a short query. Leave out names, numbers and other private details from the documents.
+    Use a short query. To find the latest of something, write "latest" and no year.
+    Leave out names, numbers and other private details from the documents.
     """
     key = get_settings().tavily_api_key
     # Tavily answers a limited number of searches without a key.
@@ -100,12 +100,6 @@ def search_web(query: str) -> str:
 def calculate(expression: str) -> str:
     """Work out an arithmetic expression, such as (1200 * 0.18) / 12."""
     return str(_evaluate(ast.parse(expression, mode="eval").body))
-
-
-@tool
-def todays_date() -> str:
-    """Get today's date."""
-    return date.today().strftime("%A, %d %B %Y")
 
 
 def _evaluate(node: ast.expr) -> int | float:

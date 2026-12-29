@@ -1,3 +1,5 @@
+from datetime import date
+
 import pytest
 from conftest import ACCEPT, draft
 from langchain_core.messages import AIMessage
@@ -106,3 +108,13 @@ def test_web_search_can_be_turned_off(script, monkeypatch, allowed):
 def test_repeating_the_task_is_not_a_question(script, repeated):
     script(turns=[draft("42", question=repeated)])
     assert do_step()[0].question == ""
+
+
+def test_everyone_is_told_todays_date(script):
+    today = date.today().strftime("%d %B %Y")
+    model = script(turns=[draft("Done")], reviews=[ACCEPT])
+    agents.make_plan("Goal", [], [], [])
+    do_step()
+    agents.review({"agent": "writer", "task": "Write"}, "Goal", [], [], "", "Done")
+    assert len(model.instructions) == 3
+    assert all(today in text for text in model.instructions)

@@ -37,18 +37,21 @@ class ScriptedModel:
         self.replies = {Plan: list(plans or [one_step]), Review: list(reviews)}
         self.turns = list(turns)
         self.prompts = []
+        self.instructions = []
 
     def bind_tools(self, tools):
         return self
 
     def with_structured_output(self, schema, **kwargs):
         def invoke(messages):
+            self.instructions.append(messages[0].text)
             self.prompts.append(messages[-1].text)
             return {"raw": AIMessage(""), "parsed": self.replies[schema].pop(0)}
 
         return SimpleNamespace(invoke=invoke)
 
     def invoke(self, messages):
+        self.instructions.append(messages[0].text)
         self.prompts.append(messages[-1].text)
         turn = self.turns.pop(0)
         if isinstance(turn, Exception):
