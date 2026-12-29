@@ -123,6 +123,16 @@ the file and PDF page each fact came from. Adding a file again replaces the old 
 Scanned PDFs are only pictures of text, so they can't be read. PDFs that need a password can't be
 read either.
 
+## Search the web
+
+The researcher looks in your documents first, then on the web and Wikipedia, and names the address
+each fact came from. Web search uses [Tavily](https://tavily.com) and needs no key. If you reach its
+limit, get a free key there (1,000 searches a month, no card needed) and set `TAVILY_API_KEY` in
+`.env`.
+
+The search words an agent writes are sent to Tavily. Agents are told to leave private details out,
+but can make mistakes, so set `WEB_SEARCH=false` if you work with sensitive documents.
+
 ## See what a run costs
 
 Under the answer, **AI use** shows how many tokens a run has used, in how many AI calls, and about
@@ -150,7 +160,8 @@ the tools used, the supervisor's checks, your own replies and the cost. In the t
 ## Free AI on your own PC
 
 [Ollama](https://ollama.com) runs an AI model on your computer. It needs no key and no account, and
-your goals and documents don't leave the PC (Wikipedia searches do go online). In PowerShell:
+your goals and documents don't leave the PC. Only [web](#search-the-web) and Wikipedia searches go
+online. In PowerShell:
 
 ```powershell
 winget install Ollama.Ollama
@@ -217,7 +228,7 @@ and database all set to `agentflow`. SQL Server Management Studio only opens SQL
 | --- | --- |
 | `agentflow/graph.py` | How the team works together. Start here. |
 | `agentflow/agents.py` | The planner, specialists and supervisor, with their prompts |
-| `agentflow/tools.py` | Document search, Wikipedia, calculator and date |
+| `agentflow/tools.py` | Document, web and Wikipedia search, calculator and date |
 | `agentflow/memory.py` | Long-term memory and documents in Chroma |
 | `agentflow/documents.py` | Reads text, Markdown and PDF files |
 | `agentflow/api.py` | The web server, and who may see what |
@@ -258,7 +269,7 @@ Vite prints the address to open. Run `npm run build` before you commit, which up
 
 - [x] Upload PDF files
 - [x] Show the tokens and cost of each run
-- [ ] Add a web search tool
+- [x] Add a web search tool
 - [ ] Let people edit the plan before work starts
 - [ ] Run independent steps at the same time
 - [ ] Score answers against a set of example goals

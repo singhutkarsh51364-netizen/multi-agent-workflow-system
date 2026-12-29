@@ -212,6 +212,7 @@ function whoDid(event: TeamEvent) {
 
 const TOOLS: Record<string, string> = {
   search_documents: "Searched your documents",
+  search_web: "Searched the web",
   search_wikipedia: "Searched Wikipedia",
   calculate: "Calculated",
   todays_date: "Checked today's date",

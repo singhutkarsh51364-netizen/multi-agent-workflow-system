@@ -84,3 +84,14 @@ def test_agent_is_told_when_its_last_turn_comes(script):
 def test_step_without_a_task_gets_the_goal(script):
     script(plans=[Plan(steps=[Step(agent="writer", task=" ")], question="")])
     assert agents.make_plan("Goal", [], [], []).steps[0].task == "Goal"
+
+
+@pytest.mark.parametrize("allowed", [True, False])
+def test_web_search_can_be_turned_off(script, monkeypatch, allowed):
+    monkeypatch.setattr(agents.get_settings(), "web_search", allowed)
+    monkeypatch.setattr(agents.tools.httpx, "post", lambda *a, **k: pytest.fail("went online"))
+    if allowed:
+        monkeypatch.setattr(agents.tools, "run_tool", lambda *a: "Found it")
+    model = script(turns=[tool_call("search_web", query="x"), draft("Done")])
+    do_step("researcher")
+    assert model.turns == []

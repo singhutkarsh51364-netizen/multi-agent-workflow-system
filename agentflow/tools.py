@@ -9,8 +9,10 @@ import httpx
 from langchain_core.tools import BaseTool, InjectedToolArg, tool
 
 from agentflow import memory
+from agentflow.config import get_settings
 
 WIKIPEDIA_URL = "https://en.wikipedia.org/w/api.php"
+WEB_SEARCH_URL = "https://api.tavily.com/search"
 MAX_EXPONENT = 1_000
 MAX_DIGITS = 1_000
 
@@ -64,6 +66,33 @@ def search_wikipedia(query: str) -> str:
     pages.sort(key=lambda page: page.get("index", 0))
     return "\n\n".join(
         f"{page['title']} ({page['fullurl']})\n{page.get('extract', '')[:1500]}" for page in pages
+    )
+
+
+@tool
+def search_web(query: str) -> str:
+    """Search the web for current facts, such as news, prices and opening hours.
+
+    Use a short query. Leave out names, numbers and other private details from the documents.
+    """
+    key = get_settings().tavily_api_key
+    # Tavily answers a limited number of searches without a key.
+    access = {"Authorization": f"Bearer {key}"} if key else {"X-Tavily-Access-Mode": "keyless"}
+    response = httpx.post(
+        WEB_SEARCH_URL, json={"query": query, "max_results": 4}, headers=access, timeout=20
+    )
+    if response.status_code == 401:
+        return "Error: the TAVILY_API_KEY in .env is wrong."
+    if response.status_code in (429, 432, 433):
+        return "Error: the web search limit is used up for now. Use another source."
+    response.raise_for_status()
+    reply = response.json()
+    if "results" not in reply:
+        return "Error: web search is not available right now. Use another source."
+    if not reply["results"]:
+        return "No matching pages."
+    return "\n\n".join(
+        f"{page['title']} ({page['url']})\n{page['content'][:1200]}" for page in reply["results"]
     )
 
 

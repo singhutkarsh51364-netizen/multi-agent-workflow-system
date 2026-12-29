@@ -18,6 +18,10 @@ class Settings(BaseSettings):
     llm_output_price: float | None = Field(default=None, ge=0)
     ollama_url: str = "http://localhost:11434"
 
+    # Lets the researcher search the web. The queries it writes are sent to tavily.com.
+    web_search: bool = True
+    tavily_api_key: str = ""
+
     database_url: str = "sqlite:///data/agentflow.db"
     chroma_url: str = ""
     data_dir: Path = Path("data")

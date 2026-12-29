@@ -49,3 +49,37 @@ def test_an_agent_cannot_choose_another_workspace():
     assert "Salary" not in tools.run_tool(call, [tools.search_documents], "team-b")
     assert "Salary" in tools.run_tool(call, [tools.search_documents], "team-a")
     assert "workspace_id" not in tools.search_documents.tool_call_schema.model_json_schema()
+
+
+def fake_web(monkeypatch, status, body):
+    asked = {}
+
+    def post(url, **kwargs):
+        asked.update(kwargs)
+        return httpx.Response(status, json=body, request=httpx.Request("POST", url))
+
+    monkeypatch.setattr(httpx, "post", post)
+    return asked
+
+
+def test_web_results_name_their_address(monkeypatch):
+    page = {"title": "Metro", "url": "https://w/metro", "content": "Opens at 6"}
+    asked = fake_web(monkeypatch, 200, {"results": [page]})
+    assert tools.search_web.invoke({"query": "metro"}) == "Metro (https://w/metro)\nOpens at 6"
+    assert asked["headers"] == {"X-Tavily-Access-Mode": "keyless"}
+
+
+@pytest.mark.parametrize(
+    ("status", "body", "expected"),
+    [
+        (200, {"results": []}, "No matching pages."),
+        (200, {"message": "Get a key"}, "Error: web search is not available"),
+        (429, {"detail": {"error": "Slow down"}}, "Error: the web search limit"),
+        (401, {"detail": {"error": "Bad key"}}, "Error: the TAVILY_API_KEY"),
+        (500, {}, "Error:"),
+    ],
+)
+def test_web_search_problems_become_messages(monkeypatch, status, body, expected):
+    fake_web(monkeypatch, status, body)
+    call = {"name": "search_web", "args": {"query": "x"}}
+    assert tools.run_tool(call, [tools.search_web], "").startswith(expected)

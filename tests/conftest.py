@@ -15,10 +15,11 @@ def fresh_data(tmp_path, monkeypatch):
     monkeypatch.setenv("DATABASE_URL", f"sqlite:///{(tmp_path / 'test.db').as_posix()}")
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
     monkeypatch.setenv("CHROMA_URL", "")
-    for name in ("LLM_MODEL", "LLM_INPUT_PRICE", "LLM_OUTPUT_PRICE"):
+    for name in ("TAVILY_API_KEY", "LLM_MODEL", "LLM_INPUT_PRICE", "LLM_OUTPUT_PRICE"):
         monkeypatch.setenv(name, "")
     monkeypatch.setenv("EMBEDDINGS", "hash")
     monkeypatch.setenv("QUEUE", "inline")
+    monkeypatch.setenv("WEB_SEARCH", "true")
     for cached in (get_settings, database.engine, memory._client):
         cached.cache_clear()
     store.init_db()
