@@ -209,6 +209,8 @@ def do_step(
                 except ValidationError as error:
                     result = f"Error: {error}"
                 else:
+                    if _same(draft.question, goal) or _same(draft.question, step["task"]):
+                        draft.question = ""  # small models sometimes repeat the task here
                     return draft, "\n\n".join(findings)[:MAX_FINDINGS]
             else:
                 label = f"{call['name']}({_arguments(call['args'])})"
@@ -245,6 +247,10 @@ def review(
             ),
         ],
     )
+
+
+def _same(one: str, other: str) -> bool:
+    return one.strip(" .?").lower() == other.strip(" .?").lower()
 
 
 def _sections(*sections: tuple[str, str]) -> str:

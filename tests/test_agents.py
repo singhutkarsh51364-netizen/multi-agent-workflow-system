@@ -100,3 +100,9 @@ def test_web_search_can_be_turned_off(script, monkeypatch, allowed):
     model = script(turns=[tool_call("search_web", query="x"), draft("Done")])
     do_step("researcher")
     assert model.turns == []
+
+
+@pytest.mark.parametrize("repeated", ["goal", "Work it out?"])
+def test_repeating_the_task_is_not_a_question(script, repeated):
+    script(turns=[draft("42", question=repeated)])
+    assert do_step()[0].question == ""
