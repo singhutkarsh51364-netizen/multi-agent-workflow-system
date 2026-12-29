@@ -60,6 +60,7 @@ export interface Run extends RunSummary {
   draft: string;
   answer: string;
   error: string;
+  usage: string;
   can_retry: boolean;
   events: TeamEvent[];
 }

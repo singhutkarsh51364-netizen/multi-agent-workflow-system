@@ -2,7 +2,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -13,6 +13,9 @@ class Settings(BaseSettings):
     llm_model: str = ""
     anthropic_api_key: str = ""
     openai_api_key: str = ""
+    # US dollars for a million tokens, for models that costs.py has no price for.
+    llm_input_price: float | None = Field(default=None, ge=0)
+    llm_output_price: float | None = Field(default=None, ge=0)
     ollama_url: str = "http://localhost:11434"
 
     database_url: str = "sqlite:///data/agentflow.db"
@@ -30,6 +33,11 @@ class Settings(BaseSettings):
     confidence_threshold: float = Field(default=0.6, ge=0, le=1)
     max_revisions: int = Field(default=2, ge=0)
     max_tool_rounds: int = Field(default=6, ge=1)
+
+    @field_validator("llm_input_price", "llm_output_price", mode="before")
+    @classmethod
+    def _empty_means_not_set(cls, value):
+        return None if value == "" else value
 
     @property
     def uses_postgres(self) -> bool:

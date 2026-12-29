@@ -91,6 +91,11 @@ class Run(Base):
     reply: Mapped[dict | None] = mapped_column(JSON, default=None)
     answer: Mapped[str] = mapped_column(Text, default="")
     error: Mapped[str] = mapped_column(Text, default="")
+    ai_calls: Mapped[int] = mapped_column(default=0, server_default="0")
+    input_tokens: Mapped[int] = mapped_column(default=0, server_default="0")
+    output_tokens: Mapped[int] = mapped_column(default=0, server_default="0")
+    # In US dollars. Null once any call had an unknown price, because the total is unknown too.
+    cost: Mapped[float | None] = mapped_column(default=0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(default=now)
     updated_at: Mapped[datetime] = mapped_column(default=now)
 

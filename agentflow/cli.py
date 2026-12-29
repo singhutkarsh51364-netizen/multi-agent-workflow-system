@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 from agentflow import accounts, documents, service, store
+from agentflow.costs import describe
 from agentflow.errors import UserError
 from agentflow.report import build_report
 
@@ -107,6 +108,8 @@ def _follow(goal: str, save_to: Path | None, workspace_id: str, user_id: str) ->
             store.save_reply(run_id, {"action": action, "message": text, "by": user_id})
 
     print(f"\n{'=' * 60}\n{run.answer or run.error or 'Stopped.'}")
+    if usage := describe(run):
+        print(f"\n{usage}")
     if save_to:
         save_to.write_text(build_report(run, store.list_events(run_id)), encoding="utf-8")
         print(f"\nSaved the report to {save_to}")

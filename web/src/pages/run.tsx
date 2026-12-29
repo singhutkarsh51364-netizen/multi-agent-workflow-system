@@ -85,6 +85,12 @@ export function RunPage() {
           <Prose text={run.answer} />
         </section>
       )}
+      {run.usage && (
+        <section>
+          <h2>AI use</h2>
+          <p className="quiet">{run.usage}</p>
+        </section>
+      )}
       <Timeline run={run} />
     </article>
   );

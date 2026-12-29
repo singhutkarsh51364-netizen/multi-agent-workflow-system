@@ -44,3 +44,4 @@ def test_a_database_from_an_older_version_still_opens():
     store.init_db()  # nothing left to change the second time
     run = store.get_run("old")
     assert (run.answer, run.workspace_id, run.plan, run.step) == ("Answer", "", None, 0)
+    assert (run.ai_calls, run.cost) == (0, 0)

@@ -7,6 +7,7 @@ from langgraph.types import Command
 
 from agentflow import llm, store
 from agentflow.config import get_settings
+from agentflow.costs import CostCounter
 from agentflow.database import Run
 from agentflow.errors import UserError
 from agentflow.graph import build_graph
@@ -67,6 +68,7 @@ def _advance(run_id: str) -> None:
     config = {
         "configurable": {"thread_id": run_id, "workspace_id": run.workspace_id},
         "recursion_limit": 200,
+        "callbacks": [CostCounter(run_id)],
     }
 
     with store.open_checkpointer() as checkpointer:

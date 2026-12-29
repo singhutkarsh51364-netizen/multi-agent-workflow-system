@@ -30,6 +30,11 @@ class ModelStopped(Exception):
     """The model ended its turn without giving an answer we can use."""
 
 
+def model_name() -> str:
+    settings = get_settings()
+    return settings.llm_model or DEFAULT_MODELS[settings.llm_provider]
+
+
 def get_model() -> BaseChatModel:
     settings = get_settings()
     provider = settings.llm_provider
@@ -39,7 +44,7 @@ def get_model() -> BaseChatModel:
 
         return DemoModel()
 
-    model = settings.llm_model or DEFAULT_MODELS[provider]
+    model = model_name()
     if provider == "ollama":
         from langchain_ollama import ChatOllama
 
@@ -105,7 +110,7 @@ def explain(error: Exception) -> str:
     """Say what went wrong in words that help. Ollama's own messages are hard to act on."""
     settings = get_settings()
     if settings.llm_provider == "ollama":
-        model = settings.llm_model or DEFAULT_MODELS["ollama"]
+        model = model_name()
         if isinstance(error, (httpx.ConnectError, ConnectionError)):
             return f"Ollama isn't running at {settings.ollama_url}. Open the Ollama app first."
         if isinstance(error, httpx.TimeoutException):

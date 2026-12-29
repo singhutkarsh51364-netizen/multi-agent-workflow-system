@@ -2,6 +2,7 @@
 
 import re
 
+from agentflow.costs import describe
 from agentflow.database import Event, Run
 
 LABELS = {
@@ -23,6 +24,8 @@ def build_report(run: Run, events: list[Event], people: dict[str, str] | None = 
     steps = [_step(event, people or {}) for event in events if event.kind in LABELS]
     if steps:
         parts.append("## How the team got there\n\n" + "\n".join(steps))
+    if usage := describe(run):
+        parts.append(f"## AI use\n\n{usage}")
     return "\n\n".join(parts) + "\n"
 
 

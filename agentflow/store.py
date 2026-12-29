@@ -5,7 +5,7 @@ from contextlib import contextmanager
 
 from langgraph.checkpoint.postgres import PostgresSaver
 from langgraph.checkpoint.sqlite import SqliteSaver
-from sqlalchemy import func, make_url, or_, select, update
+from sqlalchemy import func, make_url, null, or_, select, update
 
 from agentflow.config import get_settings
 from agentflow.database import STALE_AFTER, Event, Run, create_tables, now, open_session
@@ -72,6 +72,17 @@ def add_event(run_id: str, kind: str, agent: str, message: str, user_id: str = "
 
 def update_run(run_id: str, **values) -> None:
     _change(Run.id == run_id, **values)
+
+
+def add_usage(run_id: str, input_tokens: int, output_tokens: int, cost: float | None) -> None:
+    """Count one AI call. Adding an unknown cost makes the run's total unknown."""
+    _change(
+        Run.id == run_id,
+        ai_calls=Run.ai_calls + 1,
+        input_tokens=Run.input_tokens + input_tokens,
+        output_tokens=Run.output_tokens + output_tokens,
+        cost=null() if cost is None else Run.cost + cost,
+    )
 
 
 def claim_run(run_id: str) -> bool:

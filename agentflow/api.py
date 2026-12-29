@@ -13,7 +13,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
-from agentflow import accounts, documents, memory, service, store
+from agentflow import accounts, costs, documents, memory, service, store
 from agentflow.config import get_settings
 from agentflow.database import Event, Run, User, Workspace
 from agentflow.errors import NotFound, NotSignedIn, TooManyTries, UserError
@@ -256,6 +256,7 @@ def show_run(run: CurrentRun):
         "draft": run.draft,
         "answer": run.answer,
         "error": run.error,
+        "usage": costs.describe(run),
         "can_retry": run.can_retry,
         "events": [_event(event, people) for event in events],
     }

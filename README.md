@@ -123,10 +123,20 @@ the file and PDF page each fact came from. Adding a file again replaces the old 
 Scanned PDFs are only pictures of text, so they can't be read. PDFs that need a password can't be
 read either.
 
+## See what a run costs
+
+Under the answer, **AI use** shows how many tokens a run has used, in how many AI calls, and about
+what it cost. It is also in the report and in the terminal. Models on your own computer are free,
+and demo mode uses no AI, so it shows nothing.
+
+Prices are listed in `agentflow/costs.py`, as they were on 29 December 2026. For another paid model,
+set `LLM_INPUT_PRICE` and `LLM_OUTPUT_PRICE` in `.env`, in US dollars for a million tokens. The
+provider's bill is what counts: calls that fail before the reply arrives are not in this number.
+
 ## Save a report
 
 Open a finished run and press **Download report** to get a Markdown file with the answer, the plan,
-the tools used, the supervisor's checks and your own replies. In the terminal, add
+the tools used, the supervisor's checks, your own replies and the cost. In the terminal, add
 `--save report.md` to the `run` command.
 
 ### If setup fails
@@ -218,6 +228,7 @@ and database all set to `agentflow`. SQL Server Management Studio only opens SQL
 | `agentflow/report.py` | Turns a run into a Markdown report |
 | `agentflow/worker.py` | The Celery worker |
 | `agentflow/llm.py` | Connects to Ollama, Anthropic or OpenAI |
+| `agentflow/costs.py` | Counts tokens and works out the cost |
 | `agentflow/demo.py` | The scripted model for demo mode |
 | `web/src/` | The React app that people see |
 | `agentflow/web/` | The same app, built. Don't edit it by hand. |
@@ -246,7 +257,7 @@ Vite prints the address to open. Run `npm run build` before you commit, which up
 ## Next steps
 
 - [x] Upload PDF files
-- [ ] Show the tokens and cost of each run
+- [x] Show the tokens and cost of each run
 - [ ] Add a web search tool
 - [ ] Let people edit the plan before work starts
 - [ ] Run independent steps at the same time
