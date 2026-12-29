@@ -66,8 +66,9 @@ def script(monkeypatch):
     return use
 
 
-def draft(output="Some work", confidence=0.9, question=""):
+def draft(output="Some work", confidence=0.9, question="", sources=()):
     args = {"output": output, "confidence": confidence, "question": question}
+    args["sources"] = list(sources)
     return AIMessage("", tool_calls=[{"name": "Draft", "args": args, "id": "1"}])
 
 

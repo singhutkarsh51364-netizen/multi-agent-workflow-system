@@ -50,6 +50,9 @@ class Draft(BaseModel):
     """Hand in your finished work. Call this once, on its own, when the step is done."""
 
     output: str = Field(description="The complete result of the step.")
+    sources: list[str] = Field(
+        default=[], description="Each file with its page, or web address, the facts came from."
+    )
     confidence: float = Field(
         ge=0, le=1, description="How sure you are that the result is correct, from 0 to 1."
     )
@@ -77,8 +80,7 @@ SPECIALISTS: dict[str, Specialist] = {
     ),
     "writer": Specialist(
         "You are the writer. Turn the team's findings into a clear answer for the person who "
-        "asked. Use only facts from the earlier steps. End with a line that starts with Sources: "
-        "and names each file, page or web address the facts came from.",
+        "asked. Use only facts from the earlier steps, and list the sources those steps name.",
         [],
     ),
 }

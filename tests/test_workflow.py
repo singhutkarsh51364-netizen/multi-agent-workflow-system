@@ -267,3 +267,16 @@ def test_which_steps_run_together(monkeypatch, needs, limit, expected):
     assert graph._steps_to_do_now({**state, "feedback": "Fix it"}) == [0]
     monkeypatch.setattr(get_settings(), "llm_provider", "ollama")
     assert graph._steps_to_do_now(state) == [0]
+
+
+def test_the_answer_names_the_sources_the_writer_forgot(script):
+    steps = [city("Pune"), WRITE]
+    found = draft(
+        "Pune has a metro [guide.pdf, page 2]", sources=["guide.pdf, page 2", "https://w"]
+    )
+    script(
+        plans=[Plan(steps=steps, question="")],
+        turns=[found, draft("Yes, it has a metro.")],
+        reviews=[ACCEPT, ACCEPT],
+    )
+    assert run().answer == "Yes, it has a metro.\n\nSources: guide.pdf, page 2, https://w"

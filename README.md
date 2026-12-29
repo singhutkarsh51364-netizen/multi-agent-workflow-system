@@ -139,9 +139,9 @@ can only answer one question at a time.
 ## Search the web
 
 The researcher looks in your documents first, then on the web and Wikipedia, and names the address
-each fact came from. Web search uses [Tavily](https://tavily.com) and needs no key. If you reach its
-limit, get a free key there (1,000 searches a month, no card needed) and set `TAVILY_API_KEY` in
-`.env`.
+each fact came from. Web search uses [Tavily](https://tavily.com). It works without a key, but only
+for a few searches, so get a free key there (1,000 searches a month, no card needed) and set
+`TAVILY_API_KEY` in `.env`.
 
 The search words an agent writes are sent to Tavily. Agents are told to leave private details out,
 but can make mistakes, so set `WEB_SEARCH=false` if you work with sensitive documents.
@@ -165,9 +165,9 @@ Changing the model or a prompt can make answers better or worse. To find out, ru
 ```
 
 It shows which goals passed, how long each took, and what was wrong with the others. Demo mode
-understands nothing, so two goals fail there. Your own list can check that an answer contains certain texts, or
-that the agents ask instead of guessing. The goals run in a temporary workspace that is deleted
-afterwards. With a paid model, this costs money like any other run.
+understands nothing, so two goals fail there. Your own list can check that an answer contains
+certain texts, or that the agents ask instead of guessing. The goals run in a temporary workspace
+that is deleted afterwards. With a paid model, this costs money like any other run.
 
 ## Save a report
 

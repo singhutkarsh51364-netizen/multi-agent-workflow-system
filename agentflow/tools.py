@@ -84,7 +84,7 @@ def search_web(query: str) -> str:
     if response.status_code == 401:
         return "Error: the TAVILY_API_KEY in .env is wrong."
     if response.status_code in (429, 432, 433):
-        return "Error: the web search limit is used up for now. Use another source."
+        return "Error: the web search limit is reached for now. Use another source."
     response.raise_for_status()
     reply = response.json()
     if "results" not in reply:

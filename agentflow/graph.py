@@ -31,6 +31,7 @@ class State(TypedDict, total=False):
     results: list[dict]  # accepted work, one entry per finished step
     started: dict[int, dict]  # first tries of steps that were done at the same time, by position
     draft: str  # work on the current step that is not accepted yet
+    sources: list[str]  # where the facts in the draft came from
     findings: str  # what the agent's tools returned while it worked on the draft
     feedback: str
     revisions: int
@@ -104,9 +105,10 @@ def work(state: State) -> Command[Literal["review", "human"]]:
         _show(step=position, together=1)
 
     tried = started.pop(position)
-    update = {"draft": tried["draft"], "findings": tried["findings"], "started": started}
-    if tried["question"]:
-        return Command(goto="human", update={**update, "question": tried["question"]})
+    update = {**tried, "started": started}
+    question = update.pop("question")
+    if question:
+        return Command(goto="human", update={**update, "question": question})
     return Command(goto="review", update=update)
 
 
@@ -153,16 +155,29 @@ def _try_step(state: State, position: int) -> dict:
         workspace_id=_workspace_id(),
         log=log,
     )
-    if draft.output:
-        log("draft", step["agent"], f"{draft.output}\n\nConfidence: {draft.confidence:.0%}")
+    sources = draft.sources
+    if step["agent"] == "writer" and not sources:
+        # Small models forget to pass on where the facts came from.
+        sources = [source for result in state["results"] for source in result.get("sources", [])]
+    output = _with_sources(draft.output, sources)
+    if output:
+        log("draft", step["agent"], f"{output}\n\nConfidence: {draft.confidence:.0%}")
 
     question = ""
     unsure = draft.question or draft.confidence < settings.confidence_threshold
     # Someone who has just helped shouldn't be asked again straight away. From then on the
     # supervisor looks at the work first, and can still escalate it.
-    if not draft.output or (unsure and not state.get("answered")):
+    if not output or (unsure and not state.get("answered")):
         question = draft.question or "I'm not confident in this result. Can you check it?"
-    return {"draft": draft.output, "findings": findings, "question": question}
+    return {"draft": output, "sources": sources, "findings": findings, "question": question}
+
+
+def _with_sources(output: str, sources: list[str]) -> str:
+    """Name the sources under the work, except those it already mentions."""
+    missing = [source for source in dict.fromkeys(sources) if source.lower() not in output.lower()]
+    if not output or not missing:
+        return output
+    return f"{output}\n\nSources: {', '.join(missing)}"
 
 
 def review(state: State) -> Command[Literal["work", "human", "remember"]]:
@@ -232,6 +247,7 @@ def _current_step(state: State) -> dict:
 def _fresh_step() -> dict:
     return {
         "draft": "",
+        "sources": [],
         "findings": "",
         "feedback": "",
         "revisions": 0,
@@ -241,7 +257,14 @@ def _fresh_step() -> dict:
 
 
 def _accept_draft(state: State) -> Command:
-    results = [*state["results"], {**_current_step(state), "output": state["draft"]}]
+    results = [
+        *state["results"],
+        {
+            **_current_step(state),
+            "output": state["draft"],
+            "sources": state.get("sources", []),
+        },
+    ]
     finished = len(results) == len(state["plan"])
     return Command(
         goto="remember" if finished else "work",

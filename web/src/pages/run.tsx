@@ -313,7 +313,7 @@ function PlanCheck({ run, busy, change }: HandoffProps) {
                     edit(step.key, { needs_earlier: !event.target.checked })
                   }
                 />
-                Doesn't need earlier results, so it can run at the same time
+                Can be done at the same time as the step above
               </label>
             )}
             <span className="buttons">
