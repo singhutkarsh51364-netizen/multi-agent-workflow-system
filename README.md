@@ -130,6 +130,10 @@ read either.
 Tick **Show me the plan first** before you start a run. It then waits until you or a teammate have
 looked at the plan. You can reword steps, move them, give them to another agent, add or remove them.
 
+Steps that don't need each other's results, such as looking up three cities, are worked on at the
+same time, up to three at once. A free model on your own PC still does them one by one, because it
+can only answer one question at a time.
+
 ## Search the web
 
 The researcher looks in your documents first, then on the web and Wikipedia, and names the address
@@ -278,7 +282,7 @@ Vite prints the address to open. Run `npm run build` before you commit, which up
 - [x] Show the tokens and cost of each run
 - [x] Add a web search tool
 - [x] Let people edit the plan before work starts
-- [ ] Run independent steps at the same time
+- [x] Run independent steps at the same time
 - [ ] Score answers against a set of example goals
 - [x] Add sign-in, teams and a new interface
 - [ ] Let teammates comment on a run

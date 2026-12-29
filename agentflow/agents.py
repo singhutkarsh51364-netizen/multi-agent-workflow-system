@@ -28,6 +28,7 @@ Question = Annotated[str, BeforeValidator(_blank_if_nothing)]
 class Step(BaseModel):
     agent: SpecialistName
     task: str = Field(description="What to do, written so it makes sense on its own.")
+    needs_earlier: bool = Field(description="Whether it uses the result of an earlier step.")
 
 
 class Plan(BaseModel):
@@ -89,6 +90,8 @@ PLANNER_PROMPT = """You plan work for a small team:
 
 Break the goal into as few steps as it needs, six at most. The writer always goes last.
 A simple question needs only a researcher and a writer.
+Set needs_earlier to false for a step that can be done without the results of the steps before it.
+Those steps are done at the same time.
 Keep the goal's own words in each task, and don't add details the goal doesn't mention. The names
 of the user's documents can show what the goal is about.
 Almost every goal can be planned as it is, so leave the question empty. The team can look facts up
@@ -142,7 +145,8 @@ def make_plan(goal: str, documents: list[str], memories: list[str], human_notes:
     if plan.steps:
         plan.question = ""  # a goal that could be planned doesn't have to wait for an answer
     if not plan.question and (not plan.steps or plan.steps[-1].agent != "writer"):
-        plan.steps.append(Step(agent="writer", task=f"Write the final answer to: {goal}"))
+        task = f"Write the final answer to: {goal}"
+        plan.steps.append(Step(agent="writer", task=task, needs_earlier=True))
     return plan
 
 

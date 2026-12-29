@@ -90,6 +90,8 @@ class Run(Base):
     check_plan: Mapped[bool] = mapped_column(default=False, server_default="0")
     # What a waiting run needs: an answer to its question, or a look at its plan.
     asks: Mapped[str] = mapped_column(String(10), default="answer", server_default="answer")
+    # How many steps are being worked on at the same time, counted from `step`.
+    together: Mapped[int] = mapped_column(default=1, server_default="1")
     question: Mapped[str] = mapped_column(Text, default="")
     draft: Mapped[str] = mapped_column(Text, default="")
     reply: Mapped[dict | None] = mapped_column(JSON, default=None)

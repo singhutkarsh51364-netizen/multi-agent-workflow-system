@@ -73,9 +73,9 @@ class DemoModel(BaseChatModel):
 def _plan(goal: str) -> Plan:
     return Plan(
         steps=[
-            Step(agent="researcher", task=f"Find facts for: {goal}"),
-            Step(agent="analyst", task="Pick out what matters most in the findings"),
-            Step(agent="writer", task="Write the final answer"),
+            Step(agent="researcher", task=f"Find facts for: {goal}", needs_earlier=False),
+            Step(agent="analyst", task="Pick out what matters most", needs_earlier=True),
+            Step(agent="writer", task="Write the final answer", needs_earlier=True),
         ],
         question="",
     )

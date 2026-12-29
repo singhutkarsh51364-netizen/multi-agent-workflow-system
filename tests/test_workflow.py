@@ -1,11 +1,14 @@
 """Whole runs, from a goal to an answer, with the model's replies scripted."""
 
+from threading import Barrier
+
 import pytest
 from conftest import ACCEPT, ESCALATE, REVISE, draft
 from langchain_core.messages import AIMessage
 
-from agentflow import memory, service, store
-from agentflow.agents import Plan, Step
+from agentflow import agents, graph, memory, service, store
+from agentflow.agents import Draft, Plan, Step
+from agentflow.config import get_settings
 
 
 def run(goal="Test goal"):
@@ -28,7 +31,10 @@ def test_accepted_work_becomes_the_answer(script):
 
 
 def test_later_steps_see_earlier_results(script):
-    steps = [Step(agent="researcher", task="Look"), Step(agent="writer", task="Write")]
+    steps = [
+        Step(agent="researcher", task="Look", needs_earlier=True),
+        Step(agent="writer", task="Write", needs_earlier=True),
+    ]
     model = script(
         plans=[Plan(steps=steps, question="")],
         turns=[draft("Finding one"), draft("Final")],
@@ -99,7 +105,7 @@ def test_stop_ends_the_run_and_is_not_remembered(script):
 
 def test_planner_can_ask_before_planning(script):
     unclear = Plan(steps=[], question="Which product?")
-    clear = Plan(steps=[Step(agent="writer", task="Write")], question="")
+    clear = Plan(steps=[Step(agent="writer", task="Write", needs_earlier=True)], question="")
     model = script(plans=[unclear, clear], turns=[draft("Done")], reviews=[ACCEPT])
     waiting = run()
     assert waiting.question == "Which product?"
@@ -120,7 +126,10 @@ def test_agent_that_never_finishes_goes_to_a_human(script):
 
 
 def test_retry_continues_from_the_failed_step(script):
-    steps = [Step(agent="researcher", task="Look"), Step(agent="writer", task="Write")]
+    steps = [
+        Step(agent="researcher", task="Look", needs_earlier=True),
+        Step(agent="writer", task="Write", needs_earlier=True),
+    ]
     model = script(
         plans=[Plan(steps=steps, question="")],
         turns=[draft("Finding"), RuntimeError("API is down"), draft("Final")],
@@ -201,3 +210,60 @@ def test_the_plan_can_be_kept_or_refused(script, action, status):
     run_id = store.create_run("Test goal", check_plan=True)
     service.execute_run(run_id)
     assert reply(run_id, action).status == status
+
+
+def city(name, needs_earlier=False):
+    return Step(agent="researcher", task=f"Look up {name}", needs_earlier=needs_earlier)
+
+
+WRITE = Step(agent="writer", task="Write", needs_earlier=True)
+
+
+@pytest.fixture
+def city_guide(monkeypatch):
+    """Three lookups that only finish if they are all being worked on at the same time."""
+    tasks, everybody = [], Barrier(3, timeout=5)
+
+    def do_step(step, **context):
+        tasks.append(step["task"])
+        if step["agent"] == "writer":
+            facts = ", ".join(result["output"] for result in context["earlier"])
+            return Draft(output=facts, confidence=1), ""
+        if not context["feedback"]:
+            everybody.wait()
+        context["log"]("tool", "researcher", step["task"])
+        name = step["task"].split()[-1]
+        unsure = name == "Delhi" and not context["human_notes"]
+        question = "Old or New Delhi?" if unsure else ""
+        return Draft(output=f"{name} facts", confidence=1, question=question), ""
+
+    monkeypatch.setattr(agents, "do_step", do_step)
+    return tasks
+
+
+def test_independent_steps_run_at_the_same_time(script, city_guide):
+    plan = Plan(steps=[city("Pune"), city("Delhi"), city("Goa"), WRITE], question="")
+    script(plans=[plan], reviews=[ACCEPT] * 4)
+    waiting = run()
+    # Pune is accepted first, then Delhi asks. Goa's work is kept until then.
+    assert (waiting.status, waiting.question, waiting.step) == ("waiting", "Old or New Delhi?", 1)
+    finished = reply(waiting.id, "answer", "New Delhi")
+    assert (finished.status, finished.answer) == ("done", "Pune facts, Delhi facts, Goa facts")
+    assert sorted(city_guide) == sorted(
+        ["Look up Pune", "Look up Delhi", "Look up Goa", "Look up Delhi", "Write"]
+    )
+    assert len([e for e in store.list_events(finished.id) if e.kind == "tool"]) == 4
+
+
+@pytest.mark.parametrize(
+    ("needs", "limit", "expected"),
+    [([True, True], 3, [0]), ([False, True], 3, [0, 1]), ([False, False], 2, [0, 1])],
+)
+def test_which_steps_run_together(monkeypatch, needs, limit, expected):
+    monkeypatch.setattr(get_settings(), "max_parallel_steps", limit)
+    steps = [city("Pune"), *(city("Goa", need) for need in needs), WRITE]
+    state = {"plan": [step.model_dump() for step in steps], "results": [], "feedback": ""}
+    assert graph._steps_to_do_now(state) == expected
+    assert graph._steps_to_do_now({**state, "feedback": "Fix it"}) == [0]
+    monkeypatch.setattr(get_settings(), "llm_provider", "ollama")
+    assert graph._steps_to_do_now(state) == [0]

@@ -31,6 +31,7 @@ export interface Member {
 export interface Step {
   agent: string;
   task: string;
+  needs_earlier?: boolean;
 }
 
 export interface RunSummary {
@@ -40,6 +41,7 @@ export interface RunSummary {
   status: Status;
   plan: Step[] | null;
   step: number;
+  together: number;
   created_by: string;
   started_by: string;
   created_at: string;

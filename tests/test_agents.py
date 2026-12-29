@@ -48,14 +48,19 @@ def test_invalid_draft_is_sent_back(script):
 
 
 def test_plan_always_ends_with_the_writer(script):
-    script(plans=[Plan(steps=[Step(agent="researcher", task="Look")], question="")])
+    script(
+        plans=[Plan(steps=[Step(agent="researcher", task="Look", needs_earlier=True)], question="")]
+    )
     plan = agents.make_plan("Goal", [], [], [])
     assert [step.agent for step in plan.steps] == ["researcher", "writer"]
 
 
 def test_supervisor_sees_what_the_tools_returned(script):
     turns = [tool_call("calculate", expression="6 * 7"), draft("It is 42"), draft("Done")]
-    steps = [Step(agent="analyst", task="Work it out"), Step(agent="writer", task="Write")]
+    steps = [
+        Step(agent="analyst", task="Work it out", needs_earlier=True),
+        Step(agent="writer", task="Write", needs_earlier=True),
+    ]
     model = script(plans=[Plan(steps=steps, question="")], turns=turns, reviews=[ACCEPT, ACCEPT])
     service.execute_run(store.create_run("Goal"))
     assert "## What the agent found\ncalculate(6 * 7)\n42" in model.prompts[3]
@@ -63,7 +68,7 @@ def test_supervisor_sees_what_the_tools_returned(script):
 
 
 def test_plan_with_steps_does_not_wait_for_an_answer(script):
-    steps = [Step(agent="writer", task="Write")]
+    steps = [Step(agent="writer", task="Write", needs_earlier=True)]
     script(plans=[Plan(steps=steps, question="Shall I start?")])
     assert agents.make_plan("Goal", ["notes.md"], [], []).question == ""
 
@@ -82,7 +87,7 @@ def test_agent_is_told_when_its_last_turn_comes(script):
 
 
 def test_step_without_a_task_gets_the_goal(script):
-    script(plans=[Plan(steps=[Step(agent="writer", task=" ")], question="")])
+    script(plans=[Plan(steps=[Step(agent="writer", task=" ", needs_earlier=True)], question="")])
     assert agents.make_plan("Goal", [], [], []).steps[0].task == "Goal"
 
 

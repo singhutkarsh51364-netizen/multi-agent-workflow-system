@@ -7,6 +7,8 @@ Any stage can hand over to the human. LangGraph saves the state after every node
 wait days for a reply, or carry on after a crash, without repeating finished steps.
 """
 
+from concurrent.futures import ThreadPoolExecutor
+from contextvars import copy_context
 from typing import Literal, TypedDict
 
 from langgraph.config import get_config, get_stream_writer
@@ -27,6 +29,7 @@ class State(TypedDict, total=False):
     human_notes: list[str]
     plan: list[dict]
     results: list[dict]  # accepted work, one entry per finished step
+    started: dict[int, dict]  # first tries of steps that were done at the same time, by position
     draft: str  # work on the current step that is not accepted yet
     findings: str  # what the agent's tools returned while it worked on the draft
     feedback: str
@@ -40,6 +43,11 @@ class State(TypedDict, total=False):
 def log(kind: str, agent: str, message: str, **progress) -> None:
     """Add a line to the run's timeline. Progress is saved on the run itself, for the app."""
     get_stream_writer()({"kind": kind, "agent": agent, "message": message, "progress": progress})
+
+
+def _show(**progress) -> None:
+    """Save progress on the run without a line in its timeline."""
+    get_stream_writer()({"progress": progress})
 
 
 def _workspace_id() -> str:
@@ -86,9 +94,53 @@ def confirm(state: State) -> Command[Literal["work", "__end__"]]:
 
 
 def work(state: State) -> Command[Literal["review", "human"]]:
+    position = len(state["results"])
+    started = dict(state.get("started") or {})
+    if position not in started:
+        together = _steps_to_do_now(state)
+        _show(step=position, together=len(together))
+        started |= _try_together(state, together)
+    else:
+        _show(step=position, together=1)
+
+    tried = started.pop(position)
+    update = {"draft": tried["draft"], "findings": tried["findings"], "started": started}
+    if tried["question"]:
+        return Command(goto="human", update={**update, "question": tried["question"]})
+    return Command(goto="review", update=update)
+
+
+def _steps_to_do_now(state: State) -> list[int]:
+    """The current step, and those right after it that don't need its result."""
+    first = len(state["results"])
+    if state["feedback"]:
+        return [first]  # another try at one step
+    together = [first]
+    for position in range(first + 1, len(state["plan"])):
+        # Plans made by an older version don't have needs_earlier.
+        if state["plan"][position].get("needs_earlier", True):
+            break
+        together.append(position)
+    return together[: get_settings().parallel_steps]
+
+
+def _try_together(state: State, positions: list[int]) -> dict[int, dict]:
+    if len(positions) == 1:
+        return {positions[0]: _try_step(state, positions[0])}
+    with ThreadPoolExecutor(len(positions)) as pool:
+        # Each thread gets its own copy of the context, which is how LangGraph finds the run.
+        tries = {
+            position: pool.submit(copy_context().run, _try_step, state, position)
+            for position in positions
+        }
+    return {position: tried.result() for position, tried in tries.items()}
+
+
+def _try_step(state: State, position: int) -> dict:
+    """Let the specialist work on a step. The question is empty unless a human has to help."""
     settings = get_settings()
-    step = _current_step(state)
-    log("start", step["agent"], step["task"], step=len(state["results"]))
+    step = state["plan"][position]
+    log("start", step["agent"], step["task"])
     draft, findings = agents.do_step(
         step,
         goal=state["goal"],
@@ -104,14 +156,13 @@ def work(state: State) -> Command[Literal["review", "human"]]:
     if draft.output:
         log("draft", step["agent"], f"{draft.output}\n\nConfidence: {draft.confidence:.0%}")
 
-    update = {"draft": draft.output, "findings": findings}
+    question = ""
     unsure = draft.question or draft.confidence < settings.confidence_threshold
     # Someone who has just helped shouldn't be asked again straight away. From then on the
     # supervisor looks at the work first, and can still escalate it.
     if not draft.output or (unsure and not state.get("answered")):
         question = draft.question or "I'm not confident in this result. Can you check it?"
-        return Command(goto="human", update={**update, "question": question})
-    return Command(goto="review", update=update)
+    return {"draft": draft.output, "findings": findings, "question": question}
 
 
 def review(state: State) -> Command[Literal["work", "human", "remember"]]:

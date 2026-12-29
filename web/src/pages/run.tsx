@@ -101,15 +101,16 @@ export function RunPage() {
 function Plan({ run }: { run: Run }) {
   const stateOf = (index: number) => {
     if (index < run.step) return "done";
-    if (index > run.step) return "later";
-    return run.status === "running" ? "now" : run.status;
+    if (index >= run.step + run.together) return "later";
+    if (run.status === "running") return "now";
+    return index === run.step ? run.status : "later";
   };
   return (
     <ol className="plan" aria-label="The plan">
       {run.plan!.map((step, index) => {
         const state = stateOf(index);
         return (
-          <li key={index} className={state} aria-current={index === run.step ? "step" : undefined}>
+          <li key={index} className={state} aria-current={state === "now" ? "step" : undefined}>
             <AgentIcon agent={step.agent} />
             <span>
               <strong>
@@ -191,7 +192,7 @@ function PlanCheck({ run, busy, change }: HandoffProps) {
     setSteps(moved);
   };
   const add = () => {
-    const step = { agent: "researcher", task: "", key: nextKey };
+    const step = { agent: "researcher", task: "", needs_earlier: true, key: nextKey };
     setSteps([...steps.slice(0, -1), step, ...steps.slice(-1)]);
     setNextKey(nextKey + 1);
   };
@@ -233,6 +234,18 @@ function PlanCheck({ run, busy, change }: HandoffProps) {
               value={step.task}
               onChange={(event) => edit(step.key, { task: event.target.value })}
             />
+            {index > 0 && index < steps.length - 1 && (
+              <label>
+                <input
+                  type="checkbox"
+                  checked={step.needs_earlier === false}
+                  onChange={(event) =>
+                    edit(step.key, { needs_earlier: !event.target.checked })
+                  }
+                />
+                Doesn't need earlier results, so it can run at the same time
+              </label>
+            )}
             <span className="buttons">
               <button
                 type="button"

@@ -65,6 +65,7 @@ class Goal(BaseModel):
 class PlanStep(BaseModel):
     agent: SpecialistName
     task: str = Field(max_length=2_000)
+    needs_earlier: bool = True
 
 
 class Reply(BaseModel):
@@ -352,6 +353,7 @@ def _run_summary(run: Run, people: dict[str, str]) -> dict:
         "status": run.status,
         "plan": run.plan,
         "step": run.step,
+        "together": run.together,
         "created_by": run.created_by,
         "started_by": people.get(run.created_by, ""),
         "created_at": _time(run.created_at),

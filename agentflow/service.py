@@ -127,9 +127,10 @@ def _advance(run_id: str) -> None:
 
 
 def _record(run: Run, progress: dict, **event) -> None:
-    if event["kind"] == "human" and run.reply:
+    if event.get("kind") == "human" and run.reply:
         event["user_id"] = run.reply.get("by", "")
-    store.add_event(run.id, **event)
+    if event:
+        store.add_event(run.id, **event)
     if progress:
         store.update_run(run.id, **progress)
 

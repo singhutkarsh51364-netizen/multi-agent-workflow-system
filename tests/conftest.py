@@ -31,7 +31,9 @@ class ScriptedModel:
     """Plays back prepared replies, and keeps the prompts it was given."""
 
     def __init__(self, plans=None, reviews=(), turns=()):
-        one_step = Plan(steps=[Step(agent="writer", task="Write it")], question="")
+        one_step = Plan(
+            steps=[Step(agent="writer", task="Write it", needs_earlier=True)], question=""
+        )
         self.replies = {Plan: list(plans or [one_step]), Review: list(reviews)}
         self.turns = list(turns)
         self.prompts = []

@@ -37,6 +37,12 @@ class Settings(BaseSettings):
     confidence_threshold: float = Field(default=0.6, ge=0, le=1)
     max_revisions: int = Field(default=2, ge=0)
     max_tool_rounds: int = Field(default=6, ge=1)
+    max_parallel_steps: int = Field(default=3, ge=1)
+
+    @property
+    def parallel_steps(self) -> int:
+        # A model on this computer answers one call at a time, so waiting in line gains nothing.
+        return 1 if self.llm_provider == "ollama" else self.max_parallel_steps
 
     @field_validator("llm_input_price", "llm_output_price", mode="before")
     @classmethod
