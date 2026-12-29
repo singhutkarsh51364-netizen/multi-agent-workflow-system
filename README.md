@@ -107,7 +107,17 @@ network**, such as the office Wi-Fi:
 Your computer has to stay on. This connection is not encrypted, so use it only on a network you
 trust. Set `OPEN_SIGNUP=false` in `.env` to allow new accounts only through an invite link.
 
-For colleagues **somewhere else**, run the [full stack](#run-the-full-stack) on a server, behind a
+For colleagues **somewhere else**, [Tailscale Funnel](https://tailscale.com/docs/features/tailscale-funnel)
+gives the app on your PC a public https address, free of charge:
+
+1. Set `OPEN_SIGNUP=false` in `.env`, so that strangers can't create an account, and restart the app.
+2. Run `winget install Tailscale.Tailscale`, then open Tailscale and sign in.
+3. Keep the app running. In a second terminal, run `tailscale funnel 8000`. The first time, it opens
+   a page where you allow this. Then it prints your address.
+4. Open that address yourself, and copy the invite link from there.
+
+Colleagues don't need Tailscale. The address works while your PC, the app and that command are
+running. For one that never sleeps, run the [full stack](#run-the-full-stack) on a server, behind a
 web server that adds https, such as [Caddy](https://caddyserver.com). Set `FORWARDED_ALLOW_IPS` to
 that web server's address, so the app knows the connection is encrypted. Change the database
 password in `docker-compose.yml` first.
@@ -120,7 +130,7 @@ people have an account, add `--email you@company.com`.
 
 ## Add your own documents
 
-Open **Documents** in the sidebar and add text, Markdown or PDF files, or use
+Open **Documents** and add text, Markdown or PDF files, or use
 `agentflow add file.pdf` in the terminal. Agents search them before any outside source, and name
 the file and PDF page each fact came from. Adding a file again replaces the old version.
 
@@ -254,7 +264,7 @@ and database all set to `agentflow`. SQL Server Management Studio only opens SQL
 | --- | --- |
 | `agentflow/graph.py` | How the team works together. Start here. |
 | `agentflow/agents.py` | The planner, specialists and supervisor, with their prompts |
-| `agentflow/tools.py` | Document, web and Wikipedia search, calculator and date |
+| `agentflow/tools.py` | Document, web and Wikipedia search, and the calculator |
 | `agentflow/memory.py` | Long-term memory and documents in Chroma |
 | `agentflow/documents.py` | Reads text, Markdown and PDF files |
 | `agentflow/api.py` | The web server, and who may see what |

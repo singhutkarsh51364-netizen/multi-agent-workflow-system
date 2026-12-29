@@ -12,6 +12,9 @@ import { RunPage } from "./pages/run";
 import { RunsPage, WaitingPage } from "./pages/runs";
 import { TeamPage } from "./pages/team";
 import { OpenWorkspace, SignedIn } from "./session";
+import { applyTheme } from "./theme";
+
+applyTheme();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

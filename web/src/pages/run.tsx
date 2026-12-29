@@ -7,6 +7,7 @@ import {
   Ago,
   Avatar,
   CopyButton,
+  Elapsed,
   Loading,
   Problem,
   Prose,
@@ -56,45 +57,49 @@ export function RunPage() {
         {error && <Problem text={error.message} />}
       </header>
 
-      {!!run.plan?.length && !checking && <Plan run={run} />}
-      {checking && <PlanCheck run={run} busy={busy} change={change} />}
-      {run.status === "waiting" && !checking && (
-        <Handoff key={run.question} run={run} busy={busy} change={change} />
-      )}
-      <Problem text={problem} />
-      {run.error && run.status === "failed" && <Problem text={run.error} />}
-      {run.can_retry && (
-        <button
-          type="button"
-          className="button main"
-          disabled={busy}
-          onClick={() => change(() => send("POST", `/runs/${run.id}/retry`))}
-        >
-          <RotateCw size={16} /> Try again
-        </button>
-      )}
-      {run.answer && (
-        <section className="answer">
-          <div className="heading">
-            <h2>Answer</h2>
-            <div className="buttons">
-              <CopyButton text={run.answer} label="Copy" />
-              <a className="button" href={`/api/runs/${run.id}/report`} download>
-                <Download size={16} /> Download report
-              </a>
-            </div>
-          </div>
-          <Prose text={run.answer} />
-        </section>
-      )}
-      {!workspace.personal && <Comments run={run} reload={reload} />}
-      {run.usage && (
-        <section>
-          <h2>AI use</h2>
-          <p className="quiet">{run.usage}</p>
-        </section>
-      )}
-      <Timeline run={run} />
+      <div className="columns">
+        <div className="work">
+          {!!run.plan?.length && !checking && <Plan run={run} />}
+          {checking && <PlanCheck run={run} busy={busy} change={change} />}
+          {run.status === "waiting" && !checking && (
+            <Handoff key={run.question} run={run} busy={busy} change={change} />
+          )}
+          <Problem text={problem} />
+          {run.error && run.status === "failed" && <Problem text={run.error} />}
+          {run.can_retry && (
+            <button
+              type="button"
+              className="button main"
+              disabled={busy}
+              onClick={() => change(() => send("POST", `/runs/${run.id}/retry`))}
+            >
+              <RotateCw size={16} /> Try again
+            </button>
+          )}
+          {run.answer && (
+            <section className="answer">
+              <div className="heading">
+                <h2>Answer</h2>
+                <div className="buttons">
+                  <CopyButton text={run.answer} label="Copy" />
+                  <a className="button" href={`/api/runs/${run.id}/report`} download>
+                    <Download size={16} /> Download report
+                  </a>
+                </div>
+              </div>
+              <Prose text={run.answer} />
+            </section>
+          )}
+          {!workspace.personal && <Comments run={run} reload={reload} />}
+          {run.usage && (
+            <section>
+              <h2>AI use</h2>
+              <p className="quiet">{run.usage}</p>
+            </section>
+          )}
+        </div>
+        <Timeline run={run} />
+      </div>
     </article>
   );
 }
@@ -382,7 +387,10 @@ function Timeline({ run }: { run: Run }) {
         {MOVING.includes(run.status) && (
           <li className="working" role="status">
             <span className="dots" aria-hidden="true" />
-            <p>{run.status === "queued" ? "Waiting for its turn" : "Working"}</p>
+            <p>
+              {run.status === "queued" ? "Waiting for its turn" : "Working"}{" "}
+              {!!run.events.length && <Elapsed since={run.events[run.events.length - 1].created_at} />}
+            </p>
           </li>
         )}
       </ol>

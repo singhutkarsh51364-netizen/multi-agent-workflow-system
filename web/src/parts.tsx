@@ -11,7 +11,7 @@ import {
   Search,
   ShieldCheck,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { Status } from "./api";
@@ -50,11 +50,11 @@ const AGENT_ICONS: Record<string, LucideIcon> = {
   human: Hand,
 };
 
-export function AgentIcon({ agent }: { agent: string }) {
+export function AgentIcon({ agent, size = 16 }: { agent: string; size?: number }) {
   const Icon = AGENT_ICONS[agent] ?? Brain;
   return (
     <span className={`agent ${agent}`} aria-hidden="true">
-      <Icon size={16} />
+      <Icon size={size} />
     </span>
   );
 }
@@ -89,6 +89,22 @@ export function Ago({ time }: { time: string }) {
     <time dateTime={time} title={date.toLocaleString()}>
       {text}
     </time>
+  );
+}
+
+/** Counts up while something is being worked on. */
+export function Elapsed({ since }: { since: string }) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const seconds = Math.max(0, Math.floor((now - new Date(since).getTime()) / 1000));
+  const minutes = Math.floor(seconds / 60);
+  return (
+    <span className="elapsed" aria-hidden="true">
+      {minutes}:{String(seconds % 60).padStart(2, "0")}
+    </span>
   );
 }
 

@@ -1,5 +1,5 @@
 import { ArrowRight, MessageCircle, UserPlus } from "lucide-react";
-import { type FormEvent, type KeyboardEvent, useState } from "react";
+import { type CSSProperties, type FormEvent, type KeyboardEvent, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { type ListedRun, type Member, send, useAction, useData, type Workspace } from "../api";
 import { AgentIcon, Ago, Avatar, isOnline, Loading, Problem, StatusTag } from "../parts";
@@ -36,7 +36,10 @@ export function RunsPage() {
   });
   return (
     <>
-      <NewRun workspace={workspace} goal={goal} setGoal={setGoal} />
+      <section className="hero">
+        <NewRun workspace={workspace} goal={goal} setGoal={setGoal} />
+        <Crew runs={runs ?? []} />
+      </section>
       <div className="with-aside">
         <section>
           <div className="heading">
@@ -153,13 +156,62 @@ function NewRun({ workspace, goal, setGoal }: NewRunProps) {
   );
 }
 
+/** One piece for each step, filled in as the agents finish them. */
+function Progress({ run }: { run: ListedRun }) {
+  const steps = run.plan ?? [];
+  if (!steps.length && run.status !== "running") return null;
+  return (
+    <span className="progress" aria-hidden="true">
+      {steps.map((step, index) => {
+        const done = run.status === "done" || index < run.step;
+        const now = run.status === "running" && !done && index < run.step + run.together;
+        return <i key={index} className={`${step.agent} ${done ? "done" : now ? "now" : ""}`} />;
+      })}
+      {!steps.length && <i className="planner now" />}
+    </span>
+  );
+}
+
+const CREW = ["planner", "researcher", "analyst", "writer", "supervisor"];
+
+/** The agents, with the ones whose turn it is standing out. */
+function Crew({ runs }: { runs: ListedRun[] }) {
+  const running = runs.filter(({ status }) => status === "running");
+  const busy = new Set(
+    running.flatMap(({ plan, step, together }) =>
+      plan?.length
+        ? plan.slice(step, step + Math.max(together, 1)).map(({ agent }) => agent)
+        : ["planner"],
+    ),
+  );
+  return (
+    <div className="crew-row">
+      <ul>
+        {CREW.map((agent) => (
+          <li key={agent} className={busy.has(agent) ? "busy" : ""}>
+            <AgentIcon agent={agent} size={22} />
+            {agent}
+          </li>
+        ))}
+      </ul>
+      <p>
+        {!running.length && "The agents are ready."}
+        {running.length === 1 && `Working on “${running[0].goal}”`}
+        {running.length > 1 && `Working on ${running.length} runs`}
+      </p>
+    </div>
+  );
+}
+
 function RunList({ runs, workspace }: { runs: ListedRun[]; workspace: Workspace }) {
   return (
     <ul className="runs">
-      {runs.map((run) => (
-        <li key={run.id}>
+      {runs.map((run, index) => (
+        <li key={run.id} style={{ "--order": Math.min(index, 8) } as CSSProperties}>
           <Link to={`/w/${workspace.id}/runs/${run.id}`}>
+            <StatusTag status={run.status} />
             <span className="goal">{run.goal}</span>
+            <Progress run={run} />
             <span className="details">
               {!workspace.personal && run.started_by && (
                 <>
@@ -180,7 +232,6 @@ function RunList({ runs, workspace }: { runs: ListedRun[]; workspace: Workspace 
                 </span>
               )}
             </span>
-            <StatusTag status={run.status} />
           </Link>
         </li>
       ))}

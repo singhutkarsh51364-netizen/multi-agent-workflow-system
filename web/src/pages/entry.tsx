@@ -3,32 +3,39 @@ import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { type Me, send, useAction, useData } from "../api";
 import { AgentIcon, Loading, people, Problem } from "../parts";
 
-const TEAM = [
-  ["planner", "The planner splits your goal into steps."],
-  ["researcher", "Specialists search, calculate and write."],
-  ["supervisor", "The supervisor checks every step."],
+// Where each agent floats around the form, as a share of the page, and its line to the form.
+const AGENTS = [
+  { agent: "planner", x: 13, y: 24, line: "M13 24 C 28 20, 34 40, 50 48" },
+  { agent: "researcher", x: 20, y: 74, line: "M20 74 C 30 82, 38 60, 50 50" },
+  { agent: "analyst", x: 78, y: 17, line: "M78 17 C 66 14, 64 36, 50 46" },
+  { agent: "writer", x: 89, y: 50, line: "M89 50 C 76 56, 66 44, 50 48" },
+  { agent: "supervisor", x: 77, y: 83, line: "M77 83 C 68 88, 62 64, 50 52" },
 ];
 
 function Entry({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="entry">
-      <section className="pitch">
-        <img src="/icon.svg" alt="" width="44" height="44" />
-        <p className="big">Agents do the work. Your team makes the calls.</p>
-        <ul>
-          {TEAM.map(([agent, text]) => (
-            <li key={agent}>
-              <AgentIcon agent={agent} />
-              {text}
-            </li>
+      <div className="crew" aria-hidden="true">
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+          {AGENTS.map(({ agent, line }) => (
+            <path key={agent} d={line} />
           ))}
-        </ul>
-        <p>When an agent isn't sure, it stops and asks one of you.</p>
-      </section>
+        </svg>
+        {AGENTS.map(({ agent, x, y }) => (
+          <span key={agent} style={{ left: `${x}%`, top: `${y}%` }}>
+            <AgentIcon agent={agent} size={30} />
+            {agent}
+          </span>
+        ))}
+      </div>
       <main>
+        <p className="brand">
+          <img src="/icon.svg" alt="" width="40" height="40" /> Agentflow
+        </p>
         <h1>{title}</h1>
         {children}
       </main>
+      <p className="promise">Agents do the work. Your team makes the calls.</p>
     </div>
   );
 }
