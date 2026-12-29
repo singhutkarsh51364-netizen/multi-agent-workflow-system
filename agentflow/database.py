@@ -86,6 +86,10 @@ class Run(Base):
     status: Mapped[str] = mapped_column(String(20), default="queued", index=True)
     plan: Mapped[list | None] = mapped_column(JSON, default=None)
     step: Mapped[int] = mapped_column(default=0, server_default="0")  # how many steps are done
+    # True when the person who started the run wants to see the plan before work starts.
+    check_plan: Mapped[bool] = mapped_column(default=False, server_default="0")
+    # What a waiting run needs: an answer to its question, or a look at its plan.
+    asks: Mapped[str] = mapped_column(String(10), default="answer", server_default="answer")
     question: Mapped[str] = mapped_column(Text, default="")
     draft: Mapped[str] = mapped_column(Text, default="")
     reply: Mapped[dict | None] = mapped_column(JSON, default=None)

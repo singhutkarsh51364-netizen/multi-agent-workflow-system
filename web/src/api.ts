@@ -56,6 +56,7 @@ export interface TeamEvent {
 }
 
 export interface Run extends RunSummary {
+  asks: "answer" | "plan";
   question: string;
   draft: string;
   answer: string;

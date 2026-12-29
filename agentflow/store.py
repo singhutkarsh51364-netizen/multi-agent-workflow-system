@@ -30,8 +30,10 @@ def init_db() -> None:
         checkpointer.setup()
 
 
-def create_run(goal: str, workspace_id: str = "", user_id: str = "") -> str:
-    run = Run(goal=goal, workspace_id=workspace_id, created_by=user_id)
+def create_run(
+    goal: str, workspace_id: str = "", user_id: str = "", check_plan: bool = False
+) -> str:
+    run = Run(goal=goal, workspace_id=workspace_id, created_by=user_id, check_plan=check_plan)
     with open_session() as session, session.begin():
         session.add(run)
     return run.id

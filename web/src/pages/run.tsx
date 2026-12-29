@@ -1,7 +1,7 @@
-import { Check, Download, Hand, RotateCw } from "lucide-react";
+import { ArrowUp, Check, Download, Hand, Plus, RotateCw, Trash2 } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
-import { type Run, send, type TeamEvent, useAction, useData } from "../api";
+import { type Run, type Step, send, type TeamEvent, useAction, useData } from "../api";
 import {
   AgentIcon,
   Ago,
@@ -37,6 +37,7 @@ export function RunPage() {
         await Promise.all([reload(), session.reload()]);
       }
     });
+  const checking = run.status === "waiting" && run.asks === "plan";
   return (
     <article className="run">
       <header>
@@ -55,8 +56,9 @@ export function RunPage() {
         {error && <Problem text={error.message} />}
       </header>
 
-      {!!run.plan?.length && <Plan run={run} />}
-      {run.status === "waiting" && (
+      {!!run.plan?.length && !checking && <Plan run={run} />}
+      {checking && <PlanCheck run={run} busy={busy} change={change} />}
+      {run.status === "waiting" && !checking && (
         <Handoff key={run.question} run={run} busy={busy} change={change} />
       )}
       <Problem text={problem} />
@@ -164,6 +166,107 @@ function Handoff({ run, busy, change }: HandoffProps) {
         </button>
         <button type="button" className="button" disabled={busy} onClick={() => reply("approve")}>
           {run.draft ? "Approve the work as it is" : "Let the agents decide"}
+        </button>
+        <button type="button" className="button" disabled={busy} onClick={() => reply("stop")}>
+          Stop this run
+        </button>
+      </div>
+    </form>
+  );
+}
+
+const SPECIALISTS = ["researcher", "analyst", "writer"];
+const MAX_STEPS = 10;
+
+function PlanCheck({ run, busy, change }: HandoffProps) {
+  // Steps need a key of their own, because they can move.
+  const [steps, setSteps] = useState(() => run.plan!.map((step, key) => ({ ...step, key })));
+  const [nextKey, setNextKey] = useState(steps.length);
+
+  const edit = (key: number, values: Partial<Step>) =>
+    setSteps(steps.map((step) => (step.key === key ? { ...step, ...values } : step)));
+  const moveUp = (index: number) => {
+    const moved = [...steps];
+    moved.splice(index - 1, 0, ...moved.splice(index, 1));
+    setSteps(moved);
+  };
+  const add = () => {
+    const step = { agent: "researcher", task: "", key: nextKey };
+    setSteps([...steps.slice(0, -1), step, ...steps.slice(-1)]);
+    setNextKey(nextKey + 1);
+  };
+  const reply = (action: string) =>
+    change(() =>
+      send("POST", `/runs/${run.id}/reply`, {
+        action,
+        steps: steps.map(({ key: _, ...step }) => step),
+      }),
+    );
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    reply("approve");
+  };
+  return (
+    <form className="handoff" onSubmit={submit}>
+      <h2>
+        <Hand size={20} /> Is this plan right?
+      </h2>
+      <p>Change it if you like. Work starts when you approve it. The writer goes last.</p>
+      <ol className="plan-editor">
+        {steps.map((step, index) => (
+          <li key={step.key}>
+            <AgentIcon agent={step.agent} />
+            <select
+              aria-label={`Who does step ${index + 1}`}
+              value={step.agent}
+              onChange={(event) => edit(step.key, { agent: event.target.value })}
+            >
+              {SPECIALISTS.map((name) => (
+                <option key={name}>{name}</option>
+              ))}
+            </select>
+            <textarea
+              aria-label={`Task of step ${index + 1}`}
+              rows={2}
+              maxLength={2_000}
+              required
+              value={step.task}
+              onChange={(event) => edit(step.key, { task: event.target.value })}
+            />
+            <span className="buttons">
+              <button
+                type="button"
+                className="button"
+                disabled={index === 0}
+                aria-label={`Move step ${index + 1} up`}
+                onClick={() => moveUp(index)}
+              >
+                <ArrowUp size={16} />
+              </button>
+              <button
+                type="button"
+                className="button"
+                disabled={steps.length === 1}
+                aria-label={`Remove step ${index + 1}`}
+                onClick={() => setSteps(steps.filter(({ key }) => key !== step.key))}
+              >
+                <Trash2 size={16} />
+              </button>
+            </span>
+          </li>
+        ))}
+      </ol>
+      <div className="buttons">
+        <button type="submit" className="button main" disabled={busy}>
+          Approve and start
+        </button>
+        <button
+          type="button"
+          className="button"
+          disabled={busy || steps.length >= MAX_STEPS}
+          onClick={add}
+        >
+          <Plus size={16} /> Add a step
         </button>
         <button type="button" className="button" disabled={busy} onClick={() => reply("stop")}>
           Stop this run

@@ -1,7 +1,7 @@
 """How the team works together, as a LangGraph graph.
 
-recall -> plan -> work -> review -> (next step) work ... -> remember
-             \\________\\_______\\__ human __/
+recall -> plan -> (confirm) -> work -> review -> (next step) work ... -> remember
+             \\___________________\\_______\\__ human __/
 
 Any stage can hand over to the human. LangGraph saves the state after every node, so a run can
 wait days for a reply, or carry on after a crash, without repeating finished steps.
@@ -53,7 +53,7 @@ def recall(state: State) -> State:
     return {"memories": memories, "human_notes": [], "plan": [], "results": []}
 
 
-def plan(state: State) -> Command[Literal["work", "human"]]:
+def plan(state: State) -> Command[Literal["confirm", "work", "human"]]:
     stored = memory.list_documents(_workspace_id())
     made = agents.make_plan(
         state["goal"],
@@ -67,7 +67,22 @@ def plan(state: State) -> Command[Literal["work", "human"]]:
     steps = [step.model_dump() for step in made.steps]
     lines = [f"{number}. {step['agent']}: {step['task']}" for number, step in enumerate(steps, 1)]
     log("plan", "planner", "\n".join(lines), plan=steps)
-    return Command(goto="work", update={"plan": steps, **_fresh_step()})
+    check = get_config()["configurable"].get("check_plan")
+    goto = "confirm" if check else "work"
+    return Command(goto=goto, update={"plan": steps, **_fresh_step()})
+
+
+def confirm(state: State) -> Command[Literal["work", "__end__"]]:
+    """Let a person change the plan before any work starts."""
+    question = "Check the plan, and change it if you like."
+    reply = interrupt({"asks": "plan", "question": question, "draft": ""})
+    if reply["action"] == "stop":
+        log("human", "human", "Stopped the run.")
+        return Command(goto=END, update={"stopped": True})
+    steps = reply.get("steps") or state["plan"]
+    changed = steps != state["plan"]
+    log("human", "human", "Changed the plan." if changed else "Approved the plan.", plan=steps)
+    return Command(goto="work", update={"plan": steps})
 
 
 def work(state: State) -> Command[Literal["review", "human"]]:
@@ -126,7 +141,9 @@ def review(state: State) -> Command[Literal["work", "human", "remember"]]:
 
 def human(state: State) -> Command[Literal["plan", "work", "remember", "__end__"]]:
     # LangGraph runs this node again from the top on resume, so nothing may come before interrupt.
-    reply = interrupt({"question": state["question"], "draft": state.get("draft", "")})
+    reply = interrupt(
+        {"asks": "answer", "question": state["question"], "draft": state.get("draft", "")}
+    )
     action, message = reply["action"], reply.get("message", "")
     log("human", "human", {"stop": "Stopped the run.", "approve": "Approved."}.get(action, message))
 
@@ -183,7 +200,7 @@ def _accept_draft(state: State) -> Command:
 
 def build_graph(checkpointer):
     graph = StateGraph(State)
-    for node in (recall, plan, work, review, human, remember):
+    for node in (recall, plan, confirm, work, review, human, remember):
         graph.add_node(node.__name__, node)
     graph.add_edge(START, "recall")
     graph.add_edge("recall", "plan")

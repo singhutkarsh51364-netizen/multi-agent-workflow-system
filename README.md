@@ -12,6 +12,8 @@ anyone in the team can answer when the agents get stuck. It works just as well f
 flowchart LR
     goal([Goal]) --> recall[Recall similar runs]
     recall --> plan[Planner]
+    plan -. if you asked to see it .-> check{{Check the plan}}
+    check -.-> work
     plan --> work[Researcher, analyst or writer]
     work --> review[Supervisor]
     review -- revise --> work
@@ -122,6 +124,11 @@ the file and PDF page each fact came from. Adding a file again replaces the old 
 
 Scanned PDFs are only pictures of text, so they can't be read. PDFs that need a password can't be
 read either.
+
+## Check the plan first
+
+Tick **Show me the plan first** before you start a run. It then waits until you or a teammate have
+looked at the plan. You can reword steps, move them, give them to another agent, add or remove them.
 
 ## Search the web
 
@@ -270,7 +277,7 @@ Vite prints the address to open. Run `npm run build` before you commit, which up
 - [x] Upload PDF files
 - [x] Show the tokens and cost of each run
 - [x] Add a web search tool
-- [ ] Let people edit the plan before work starts
+- [x] Let people edit the plan before work starts
 - [ ] Run independent steps at the same time
 - [ ] Score answers against a set of example goals
 - [x] Add sign-in, teams and a new interface

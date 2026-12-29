@@ -176,3 +176,28 @@ def test_demo_mode_uses_documents():
     finished = run("What is the remote work budget?")
     assert finished.status == "done"
     assert "25,000" in finished.answer
+
+
+def test_the_plan_can_be_changed_before_work_starts(script):
+    model = script(turns=[draft("Finding"), draft("Final")], reviews=[ACCEPT, ACCEPT])
+    run_id = store.create_run("Test goal", check_plan=True)
+    service.execute_run(run_id)
+    waiting = store.get_run(run_id)
+    assert (waiting.status, waiting.asks) == ("waiting", "plan")
+    assert len(model.prompts) == 1  # only the planner has worked
+
+    steps = [{"agent": "researcher", "task": "Look in the attic"}, waiting.plan[0]]
+    store.save_reply(run_id, {"action": "approve", "steps": steps})
+    service.execute_run(run_id)
+    finished = store.get_run(run_id)
+    assert (finished.status, finished.answer, finished.plan) == ("done", "Final", steps)
+    assert "Look in the attic" in model.prompts[1]
+    assert store.list_events(run_id)[2].message == "Changed the plan."
+
+
+@pytest.mark.parametrize(("action", "status"), [("approve", "done"), ("stop", "stopped")])
+def test_the_plan_can_be_kept_or_refused(script, action, status):
+    script(turns=[draft("Final")], reviews=[ACCEPT])
+    run_id = store.create_run("Test goal", check_plan=True)
+    service.execute_run(run_id)
+    assert reply(run_id, action).status == status

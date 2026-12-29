@@ -14,6 +14,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 from agentflow import accounts, costs, documents, memory, service, store
+from agentflow.agents import SpecialistName
 from agentflow.config import get_settings
 from agentflow.database import Event, Run, User, Workspace
 from agentflow.errors import NotFound, NotSignedIn, TooManyTries, UserError
@@ -58,11 +59,18 @@ class Role(BaseModel):
 
 class Goal(BaseModel):
     goal: str = Field(max_length=10_000)
+    check_plan: bool = False
+
+
+class PlanStep(BaseModel):
+    agent: SpecialistName
+    task: str = Field(max_length=2_000)
 
 
 class Reply(BaseModel):
     action: Literal["answer", "approve", "stop"]
     message: str = Field(default="", max_length=10_000)
+    steps: list[PlanStep] | None = None
 
 
 # Who is asking
@@ -243,7 +251,7 @@ def list_runs(workspace: CurrentWorkspace):
 
 @api.post("/workspaces/{workspace_id}/runs")
 def start_run(body: Goal, workspace: CurrentWorkspace, user: CurrentUser):
-    return {"id": service.start_run(body.goal, workspace.id, user.id)}
+    return {"id": service.start_run(body.goal, workspace.id, user.id, body.check_plan)}
 
 
 @api.get("/runs/{run_id}")
@@ -252,6 +260,7 @@ def show_run(run: CurrentRun):
     people = accounts.names({run.created_by, *(event.user_id for event in events)})
     return {
         **_run_summary(run, people),
+        "asks": run.asks,
         "question": run.question,
         "draft": run.draft,
         "answer": run.answer,
@@ -264,7 +273,8 @@ def show_run(run: CurrentRun):
 
 @api.post("/runs/{run_id}/reply")
 def reply_to_run(body: Reply, run: CurrentRun, user: CurrentUser):
-    service.reply_to_run(run.id, body.action, body.message, user.id)
+    steps = body.steps and [step.model_dump() for step in body.steps]
+    service.reply_to_run(run.id, body.action, body.message, user.id, steps)
 
 
 @api.post("/runs/{run_id}/retry")

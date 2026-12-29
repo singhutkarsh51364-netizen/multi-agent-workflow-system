@@ -241,3 +241,24 @@ def test_every_address_shows_the_app_and_nothing_outside_it():
     assert page.status_code == 200 and '<div id="root">' in page.text
     assert browser.get("/%2e%2e/api.py").text == page.text
     assert browser.get("/api/nothing").status_code == 404
+
+
+def test_a_teammate_checks_the_plan(team):
+    asha, ravi, team_id = team
+    goal = {"goal": "What is the remote work budget?", "check_plan": True}
+    run_id = asha.ok("post", f"/workspaces/{team_id}/runs", json=goal)["id"]
+    run = ravi.ok("get", f"/runs/{run_id}")
+    assert (run["status"], run["asks"]) == ("waiting", "plan")
+
+    look, writer = run["plan"][0], run["plan"][-1]
+    path = f"/runs/{run_id}/reply"
+    for bad in ([], [writer, look], [{**look, "task": " "}, writer], [writer] * 11):
+        assert ravi.status("post", path, json={"action": "approve", "steps": bad}) == 400
+    assert ravi.status("post", path, json={"action": "answer", "message": "Hi"}) == 400
+    unknown = {"action": "approve", "steps": [{"agent": "boss", "task": "x"}]}
+    assert ravi.status("post", path, json=unknown) == 422
+
+    ravi.ok("post", path, json={"action": "approve", "steps": [look, writer]})
+    run = asha.ok("get", f"/runs/{run_id}")
+    assert run["plan"] == [look, writer]
+    assert run["asks"] == "answer"  # the researcher has a question of its own now

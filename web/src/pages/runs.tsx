@@ -101,12 +101,14 @@ interface NewRunProps {
 
 function NewRun({ workspace, goal, setGoal }: NewRunProps) {
   const navigate = useNavigate();
+  const [checkPlan, setCheckPlan] = useState(false);
   const { act, busy, problem } = useAction();
 
   const start = () =>
     act(async () => {
       const { id } = await send<{ id: string }>("POST", `/workspaces/${workspace.id}/runs`, {
         goal,
+        check_plan: checkPlan,
       });
       navigate(`/w/${workspace.id}/runs/${id}`);
     });
@@ -132,9 +134,19 @@ function NewRun({ workspace, goal, setGoal }: NewRunProps) {
           onKeyDown={onKeyDown}
           placeholder="Describe the result you want, and anything the agents should know"
         />
-        <button type="submit" className="button main" disabled={busy || !goal.trim()}>
-          Start <ArrowRight size={16} />
-        </button>
+        <div className="composer-foot">
+          <label>
+            <input
+              type="checkbox"
+              checked={checkPlan}
+              onChange={(event) => setCheckPlan(event.target.checked)}
+            />
+            Show me the plan first
+          </label>
+          <button type="submit" className="button main" disabled={busy || !goal.trim()}>
+            Start <ArrowRight size={16} />
+          </button>
+        </div>
       </div>
       <Problem text={problem} />
     </form>
