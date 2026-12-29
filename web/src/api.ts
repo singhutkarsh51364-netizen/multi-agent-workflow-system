@@ -57,6 +57,18 @@ export interface TeamEvent {
   created_at: string;
 }
 
+export interface Comment {
+  id: number;
+  user_id: string;
+  person: string;
+  message: string;
+  created_at: string;
+}
+
+export interface ListedRun extends RunSummary {
+  comments: number;
+}
+
 export interface Run extends RunSummary {
   asks: "answer" | "plan";
   question: string;
@@ -66,6 +78,7 @@ export interface Run extends RunSummary {
   usage: string;
   can_retry: boolean;
   events: TeamEvent[];
+  comments: Comment[];
 }
 
 export interface StoredDocument {

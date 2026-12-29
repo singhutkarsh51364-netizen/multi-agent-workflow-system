@@ -87,6 +87,7 @@ export function RunPage() {
           <Prose text={run.answer} />
         </section>
       )}
+      {!workspace.personal && <Comments run={run} reload={reload} />}
       {run.usage && (
         <section>
           <h2>AI use</h2>
@@ -173,6 +174,75 @@ function Handoff({ run, busy, change }: HandoffProps) {
         </button>
       </div>
     </form>
+  );
+}
+
+function Comments({ run, reload }: { run: Run; reload: () => Promise<void> }) {
+  const { user } = useSession();
+  const [message, setMessage] = useState("");
+  const { act, busy, problem } = useAction();
+  const path = `/runs/${run.id}/comments`;
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    act(async () => {
+      await send("POST", path, { message });
+      setMessage("");
+      await reload();
+    });
+  };
+  const remove = (id: number) => {
+    if (!confirm("Delete your comment?")) return;
+    act(async () => {
+      await send("DELETE", `${path}/${id}`);
+      await reload();
+    });
+  };
+  return (
+    <section className="comments">
+      <h2>Comments</h2>
+      {!!run.comments.length && (
+        <ul>
+          {run.comments.map((comment) => (
+            <li key={comment.id}>
+              <Avatar name={comment.person} />
+              <div>
+                <p className="details">
+                  <strong>{comment.person}</strong> <Ago time={comment.created_at} />
+                  {comment.user_id === user.id && (
+                    <button
+                      type="button"
+                      className="link"
+                      disabled={busy}
+                      onClick={() => remove(comment.id)}
+                    >
+                      Delete
+                    </button>
+                  )}
+                </p>
+                <p className="said">{comment.message}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form onSubmit={submit}>
+        <label>
+          Add a comment for your team
+          <textarea
+            rows={2}
+            maxLength={5_000}
+            value={message}
+            onChange={(event) => setMessage(event.target.value)}
+          />
+          <small>The agents don't read comments.</small>
+        </label>
+        <Problem text={problem} />
+        <button type="submit" className="button" disabled={busy || !message.trim()}>
+          Comment
+        </button>
+      </form>
+    </section>
   );
 }
 

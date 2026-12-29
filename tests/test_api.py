@@ -262,3 +262,22 @@ def test_a_teammate_checks_the_plan(team):
     run = asha.ok("get", f"/runs/{run_id}")
     assert run["plan"] == [look, writer]
     assert run["asks"] == "answer"  # the researcher has a question of its own now
+
+
+def test_teammates_discuss_a_run(team):
+    asha, ravi, team_id = team
+    run_id = asha.ok("post", f"/workspaces/{team_id}/runs", json={"goal": "Quantum chips"})["id"]
+    path = f"/runs/{run_id}/comments"
+    ravi.ok("post", path, json={"message": " Looks good "})
+    assert ravi.status("post", path, json={"message": " "}) == 400
+    [comment] = asha.ok("get", f"/runs/{run_id}")["comments"]
+    assert (comment["person"], comment["message"]) == ("Ravi", "Looks good")
+    assert asha.ok("get", f"/workspaces/{team_id}/runs")[0]["comments"] == 1
+
+    own = f"{path}/{comment['id']}"
+    eve = Person("Eve")
+    assert eve.status("post", path, json={"message": "Hi"}) == 404
+    assert eve.status("delete", own) == 404
+    assert asha.status("delete", own) == 404  # somebody else's comment
+    ravi.ok("delete", own)
+    assert asha.ok("get", f"/runs/{run_id}")["comments"] == []

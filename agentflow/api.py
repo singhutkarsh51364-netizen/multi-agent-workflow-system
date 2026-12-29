@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 from agentflow import accounts, costs, documents, memory, service, store
 from agentflow.agents import SpecialistName
 from agentflow.config import get_settings
-from agentflow.database import Event, Run, User, Workspace
+from agentflow.database import Comment, Event, Run, User, Workspace
 from agentflow.errors import NotFound, NotSignedIn, TooManyTries, UserError
 from agentflow.report import build_report, report_name
 
@@ -66,6 +66,10 @@ class PlanStep(BaseModel):
     agent: SpecialistName
     task: str = Field(max_length=2_000)
     needs_earlier: bool = True
+
+
+class NewComment(BaseModel):
+    message: str = Field(max_length=5_000)
 
 
 class Reply(BaseModel):
@@ -247,7 +251,8 @@ def accept_invite(code: str, user: CurrentUser):
 def list_runs(workspace: CurrentWorkspace):
     runs = store.list_runs(workspace.id)
     people = accounts.names({run.created_by for run in runs})
-    return [_run_summary(run, people) for run in runs]
+    comments = store.count_comments([run.id for run in runs])
+    return [{**_run_summary(run, people), "comments": comments.get(run.id, 0)} for run in runs]
 
 
 @api.post("/workspaces/{workspace_id}/runs")
@@ -258,7 +263,9 @@ def start_run(body: Goal, workspace: CurrentWorkspace, user: CurrentUser):
 @api.get("/runs/{run_id}")
 def show_run(run: CurrentRun):
     events = store.list_events(run.id)
-    people = accounts.names({run.created_by, *(event.user_id for event in events)})
+    comments = store.list_comments(run.id)
+    everybody = {run.created_by, *(item.user_id for item in [*events, *comments])}
+    people = accounts.names(everybody)
     return {
         **_run_summary(run, people),
         "asks": run.asks,
@@ -269,6 +276,7 @@ def show_run(run: CurrentRun):
         "usage": costs.describe(run),
         "can_retry": run.can_retry,
         "events": [_event(event, people) for event in events],
+        "comments": [_comment(comment, people) for comment in comments],
     }
 
 
@@ -281,6 +289,20 @@ def reply_to_run(body: Reply, run: CurrentRun, user: CurrentUser):
 @api.post("/runs/{run_id}/retry")
 def retry_run(run: CurrentRun):
     service.retry_run(run.id)
+
+
+@api.post("/runs/{run_id}/comments")
+def add_comment(body: NewComment, run: CurrentRun, user: CurrentUser):
+    message = body.message.strip()
+    if not message:
+        raise UserError("Write a comment first.")
+    store.add_comment(run.id, user.id, message)
+
+
+@api.delete("/runs/{run_id}/comments/{comment_id}")
+def delete_comment(comment_id: int, run: CurrentRun, user: CurrentUser):
+    if not store.delete_comment(run.id, user.id, comment_id):
+        raise NotFound("This comment is gone, or it isn't yours.")
 
 
 @api.get("/runs/{run_id}/report")
@@ -369,6 +391,16 @@ def _event(event: Event, people: dict[str, str]) -> dict:
         "person": people.get(event.user_id, ""),
         "message": event.message,
         "created_at": _time(event.created_at),
+    }
+
+
+def _comment(comment: Comment, people: dict[str, str]) -> dict:
+    return {
+        "id": comment.id,
+        "user_id": comment.user_id,
+        "person": people.get(comment.user_id, ""),
+        "message": comment.message,
+        "created_at": _time(comment.created_at),
     }
 
 

@@ -703,6 +703,32 @@ input[type="checkbox"] {
   border: 1px solid var(--line);
   border-radius: 14px;
 }
+.comments,
+.comments ul,
+.comments form {
+  display: grid;
+  gap: 1rem;
+}
+.comments li {
+  display: grid;
+  grid-template-columns: 1.9rem minmax(0, 1fr);
+  gap: 0.8rem;
+}
+.comments strong {
+  color: var(--text);
+}
+.comments form .button {
+  justify-self: start;
+}
+.said {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.comment-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
 .timeline ol {
   display: grid;
   gap: 1.1rem;

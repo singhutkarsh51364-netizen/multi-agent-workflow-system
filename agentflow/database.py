@@ -125,6 +125,18 @@ class Event(Base):
     created_at: Mapped[datetime] = mapped_column(default=now)
 
 
+class Comment(Base):
+    """What teammates say to each other about a run. The agents don't read it."""
+
+    __tablename__ = "comments"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    run_id: Mapped[str] = mapped_column(ForeignKey("runs.id"), index=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    message: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(default=now)
+
+
 @lru_cache
 def engine():
     settings = get_settings()

@@ -83,6 +83,8 @@ Everyone in a team sees the same runs and documents, who is online, who started 
 answered the agents. Each team has its own documents and memory, so the agents never use one team's
 files for another. Everybody also has a personal workspace that nobody else can see.
 
+Teammates can discuss a run in its comments. The agents don't read those.
+
 Owners can invite and remove people, choose other owners and rename the team. After removing
 somebody, make a new invite link so that the old one stops working.
 
@@ -153,6 +155,19 @@ and demo mode uses no AI, so it shows nothing.
 Prices are listed in `agentflow/costs.py`, as they were on 29 December 2026. For another paid model,
 set `LLM_INPUT_PRICE` and `LLM_OUTPUT_PRICE` in `.env`, in US dollars for a million tokens. The
 provider's bill is what counts: calls that fail before the reply arrives are not in this number.
+
+## Score the answers
+
+Changing the model or a prompt can make answers better or worse. To find out, run the example goals:
+
+```powershell
+.venv\Scripts\python -m agentflow score samples\goals.json
+```
+
+It shows which goals passed, how long each took, and what was wrong with the others. Demo mode
+understands nothing, so two goals fail there. Your own list can check that an answer contains certain texts, or
+that the agents ask instead of guessing. The goals run in a temporary workspace that is deleted
+afterwards. With a paid model, this costs money like any other run.
 
 ## Save a report
 
@@ -251,6 +266,7 @@ and database all set to `agentflow`. SQL Server Management Studio only opens SQL
 | `agentflow/worker.py` | The Celery worker |
 | `agentflow/llm.py` | Connects to Ollama, Anthropic or OpenAI |
 | `agentflow/costs.py` | Counts tokens and works out the cost |
+| `agentflow/scoring.py` | Checks answers to example goals |
 | `agentflow/demo.py` | The scripted model for demo mode |
 | `web/src/` | The React app that people see |
 | `agentflow/web/` | The same app, built. Don't edit it by hand. |
@@ -283,6 +299,6 @@ Vite prints the address to open. Run `npm run build` before you commit, which up
 - [x] Add a web search tool
 - [x] Let people edit the plan before work starts
 - [x] Run independent steps at the same time
-- [ ] Score answers against a set of example goals
+- [x] Score answers against a set of example goals
 - [x] Add sign-in, teams and a new interface
-- [ ] Let teammates comment on a run
+- [x] Let teammates comment on a run

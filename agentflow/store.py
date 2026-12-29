@@ -5,10 +5,10 @@ from contextlib import contextmanager
 
 from langgraph.checkpoint.postgres import PostgresSaver
 from langgraph.checkpoint.sqlite import SqliteSaver
-from sqlalchemy import func, make_url, null, or_, select, update
+from sqlalchemy import delete, func, make_url, null, or_, select, update
 
 from agentflow.config import get_settings
-from agentflow.database import STALE_AFTER, Event, Run, create_tables, now, open_session
+from agentflow.database import STALE_AFTER, Comment, Event, Run, create_tables, now, open_session
 
 
 @contextmanager
@@ -51,6 +51,19 @@ def list_runs(workspace_id: str, limit: int = 100) -> list[Run]:
         return list(session.scalars(newest.limit(limit)))
 
 
+def delete_runs(workspace_id: str) -> None:
+    """Delete a workspace's runs with everything that belongs to them."""
+    runs = select(Run.id).filter_by(workspace_id=workspace_id)
+    with open_session() as session, session.begin():
+        run_ids = list(session.scalars(runs))
+        session.execute(delete(Comment).where(Comment.run_id.in_(run_ids)))
+        session.execute(delete(Event).where(Event.run_id.in_(run_ids)))
+        session.execute(delete(Run).where(Run.id.in_(run_ids)))
+    with open_checkpointer() as checkpointer:
+        for run_id in run_ids:
+            checkpointer.delete_thread(run_id)
+
+
 def count_waiting(workspace_ids: list[str]) -> dict[str, int]:
     """How many runs need a person, for each workspace that has any."""
     waiting = select(Run.workspace_id, func.count()).where(
@@ -63,6 +76,30 @@ def count_waiting(workspace_ids: list[str]) -> dict[str, int]:
 def list_events(run_id: str) -> list[Event]:
     with open_session() as session:
         return list(session.scalars(select(Event).filter_by(run_id=run_id).order_by(Event.id)))
+
+
+def list_comments(run_id: str) -> list[Comment]:
+    with open_session() as session:
+        return list(session.scalars(select(Comment).filter_by(run_id=run_id).order_by(Comment.id)))
+
+
+def count_comments(run_ids: list[str]) -> dict[str, int]:
+    """How many comments each run has, for the runs that have any."""
+    counted = select(Comment.run_id, func.count()).where(Comment.run_id.in_(run_ids))
+    with open_session() as session:
+        return dict(session.execute(counted.group_by(Comment.run_id)).all())
+
+
+def add_comment(run_id: str, user_id: str, message: str) -> None:
+    with open_session() as session, session.begin():
+        session.add(Comment(run_id=run_id, user_id=user_id, message=message))
+
+
+def delete_comment(run_id: str, user_id: str, comment_id: int) -> bool:
+    """People can only delete their own comments."""
+    own = delete(Comment).filter_by(id=comment_id, run_id=run_id, user_id=user_id)
+    with open_session() as session, session.begin():
+        return session.execute(own).rowcount == 1
 
 
 def add_event(run_id: str, kind: str, agent: str, message: str, user_id: str = "") -> None:

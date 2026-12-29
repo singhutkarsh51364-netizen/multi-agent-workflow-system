@@ -1,7 +1,7 @@
-import { ArrowRight, UserPlus } from "lucide-react";
+import { ArrowRight, MessageCircle, UserPlus } from "lucide-react";
 import { type FormEvent, type KeyboardEvent, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { type Member, type RunSummary, send, useAction, useData, type Workspace } from "../api";
+import { type ListedRun, type Member, send, useAction, useData, type Workspace } from "../api";
 import { AgentIcon, Ago, Avatar, isOnline, Loading, Problem, StatusTag } from "../parts";
 import { useSession, useWorkspace } from "../session";
 
@@ -17,7 +17,7 @@ type Filter = "all" | "mine" | "working" | "finished";
 export function RunsPage() {
   const workspace = useWorkspace();
   const { user } = useSession();
-  const { data: runs, error } = useData<RunSummary[]>(`/workspaces/${workspace.id}/runs`, 3);
+  const { data: runs, error } = useData<ListedRun[]>(`/workspaces/${workspace.id}/runs`, 3);
   const [filter, setFilter] = useState<Filter>("all");
   const [goal, setGoal] = useState("");
 
@@ -70,7 +70,7 @@ export function RunsPage() {
 
 export function WaitingPage() {
   const workspace = useWorkspace();
-  const { data: runs, error } = useData<RunSummary[]>(`/workspaces/${workspace.id}/runs`, 3);
+  const { data: runs, error } = useData<ListedRun[]>(`/workspaces/${workspace.id}/runs`, 3);
   const waiting = runs?.filter((run) => run.status === "waiting");
   return (
     <>
@@ -153,7 +153,7 @@ function NewRun({ workspace, goal, setGoal }: NewRunProps) {
   );
 }
 
-function RunList({ runs, workspace }: { runs: RunSummary[]; workspace: Workspace }) {
+function RunList({ runs, workspace }: { runs: ListedRun[]; workspace: Workspace }) {
   return (
     <ul className="runs">
       {runs.map((run) => (
@@ -171,6 +171,12 @@ function RunList({ runs, workspace }: { runs: RunSummary[]; workspace: Workspace
               {!!run.plan?.length && WORKING.includes(run.status) && (
                 <span>
                   Step {Math.min(run.step + 1, run.plan.length)} of {run.plan.length}
+                </span>
+              )}
+              {!!run.comments && (
+                <span className="comment-count">
+                  <MessageCircle size={14} />
+                  {run.comments} {run.comments === 1 ? "comment" : "comments"}
                 </span>
               )}
             </span>

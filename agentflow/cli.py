@@ -5,7 +5,7 @@ import getpass
 import sys
 from pathlib import Path
 
-from agentflow import accounts, documents, service, store
+from agentflow import accounts, documents, scoring, service, store
 from agentflow.costs import describe
 from agentflow.errors import UserError
 from agentflow.report import build_report
@@ -25,6 +25,8 @@ def main() -> None:
     add.add_argument("files", nargs="+", type=Path)
     for command in (run, add):
         command.add_argument("--email", help="whose personal workspace to use")
+    scored = commands.add_parser("score", help="run example goals and check the answers")
+    scored.add_argument("examples", type=Path, help="a file such as samples/goals.json")
     reset = commands.add_parser("reset-password", help="set a new password for somebody")
     reset.add_argument("email")
     args = parser.parse_args()
@@ -36,6 +38,8 @@ def main() -> None:
     try:
         if args.command == "reset-password":
             _reset_password(args.email)
+        elif args.command == "score":
+            sys.exit(_score(args.examples))
         elif args.command == "add":
             sys.exit(_add(args.files, *_personal_workspace(args.email)))
         elif args.command == "run":
@@ -74,6 +78,18 @@ def _reset_password(email: str) -> None:
         raise UserError(f"There is no account for {email}.")
     accounts.change_password(user.id, getpass.getpass(f"New password for {user.name}: "))
     print("Saved. They are signed out everywhere and can sign in with the new password.")
+
+
+def _score(path: Path) -> int:
+    examples = scoring.read_examples(path)
+    passed = 0
+    for result in scoring.score(examples, path.parent):
+        passed += not result.problem
+        print(f"\n{'FAIL' if result.problem else 'PASS'}  {result.goal} ({result.seconds:.0f} s)")
+        for line in filter(None, (result.problem, result.usage)):
+            print(f"      {line}")
+    print(f"\n{passed} of {len(examples)} goals passed.")
+    return 0 if passed == len(examples) else 1
 
 
 def _add(paths: list[Path], workspace_id: str, user_id: str) -> int:

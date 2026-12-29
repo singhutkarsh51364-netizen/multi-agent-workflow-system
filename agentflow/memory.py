@@ -147,6 +147,11 @@ def delete_document(name: str, workspace_id: str = "") -> None:
     _collection("documents").delete(where=where)
 
 
+def delete_workspace(workspace_id: str) -> None:
+    for name in ("documents", "memories"):
+        _collection(name).delete(where={"workspace": workspace_id})
+
+
 def search_documents(query: str, workspace_id: str = "", limit: int = 4) -> list[Match]:
     found = _search("documents", query, workspace_id, limit)
     return [Match(text, _source(metadata)) for text, metadata in found]

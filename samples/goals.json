@@ -1,0 +1,27 @@
+[
+  {
+    "goal": "What is the remote work budget?",
+    "documents": ["remote-work-policy.md"],
+    "expect": ["25,000", "remote-work-policy.md"]
+  },
+  {
+    "goal": "What is the hotel limit in Mumbai?",
+    "documents": ["remote-work-policy.md", "travel-policy.pdf"],
+    "expect": ["4,500", "travel-policy.pdf"]
+  },
+  {
+    "goal": "How much can I spend on food and a hotel for a 3 day, 2 night trip to Pune?",
+    "documents": ["travel-policy.pdf"],
+    "expect": ["9,600"]
+  },
+  {
+    "goal": "Can I book a train 10 days before I travel?",
+    "documents": ["travel-policy.pdf"],
+    "expect": [["14", "fourteen"]]
+  },
+  {
+    "goal": "Who won the office cricket match last week?",
+    "documents": ["remote-work-policy.md"],
+    "should_ask": true
+  }
+]
