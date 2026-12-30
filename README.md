@@ -112,12 +112,13 @@ gives the app on your PC a public https address, free of charge:
 
 1. Set `OPEN_SIGNUP=false` in `.env`, so that strangers can't create an account, and restart the app.
 2. Run `winget install Tailscale.Tailscale`, then open Tailscale and sign in.
-3. Keep the app running. In a second terminal, run `tailscale funnel 8000`. The first time, it opens
-   a page where you allow this. Then it prints your address.
+3. Keep the app running. In a new terminal, run `tailscale funnel --bg 8000`. The first time, it
+   opens a page where you allow this. Then it prints your address, which can take ten minutes to
+   start working.
 4. Open that address yourself, and copy the invite link from there.
 
-Colleagues don't need Tailscale. The address works while your PC, the app and that command are
-running. For one that never sleeps, run the [full stack](#run-the-full-stack) on a server, behind a
+Colleagues don't need Tailscale. The address works while your PC and the app are running. To take
+it offline, run `tailscale funnel reset`. For one that never sleeps, run the [full stack](#run-the-full-stack) on a server, behind a
 web server that adds https, such as [Caddy](https://caddyserver.com). Set `FORWARDED_ALLOW_IPS` to
 that web server's address, so the app knows the connection is encrypted. Change the database
 password in `docker-compose.yml` first.
