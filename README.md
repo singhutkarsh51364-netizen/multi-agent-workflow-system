@@ -224,6 +224,24 @@ A small model makes more mistakes than a paid one, and its supervisor can miss a
 missing part, so check answers that matter. If you have 16 GB of memory, a bigger model such as
 `LLM_MODEL=qwen3.5:9b` should do better. Download it first, with `ollama pull qwen3.5:9b`.
 
+## Free AI from Google
+
+If your PC is too slow for its own model, Google's Gemini has a free key that needs no bank card:
+
+1. Make a key at [Google AI Studio](https://aistudio.google.com/apikey).
+2. Run `.venv\Scripts\python -m pip install -e ".[dev]"` once, to add what Gemini needs.
+3. Set these in `.env` and restart the app:
+
+```ini
+LLM_PROVIDER=gemini
+GEMINI_API_KEY=your-key
+LLM_INPUT_PRICE=0
+LLM_OUTPUT_PRICE=0
+```
+
+A free key allows a limited number of calls a minute and a day, and Google may use what you send to
+improve its products. Don't use it with private documents.
+
 ## Use a paid model
 
 Set these in `.env` and restart the app. API calls cost money, and one run makes several.
@@ -275,7 +293,7 @@ and database all set to `agentflow`. SQL Server Management Studio only opens SQL
 | `agentflow/service.py` | Starts, resumes and retries runs |
 | `agentflow/report.py` | Turns a run into a Markdown report |
 | `agentflow/worker.py` | The Celery worker |
-| `agentflow/llm.py` | Connects to Ollama, Anthropic or OpenAI |
+| `agentflow/llm.py` | Connects to Ollama, Gemini, Anthropic or OpenAI |
 | `agentflow/costs.py` | Counts tokens and works out the cost |
 | `agentflow/scoring.py` | Checks answers to example goals |
 | `agentflow/demo.py` | The scripted model for demo mode |

@@ -93,7 +93,7 @@ def _describe_cost(cost: float | None) -> str:
     if cost is None:
         return "The cost isn't known, because the app has no price for this model."
     if cost == 0:
-        return "Free, because the model runs on your own computer."
+        return "Free."
     return f"About ${cost:,.2f}." if cost >= 0.01 else "Less than $0.01."
 
 

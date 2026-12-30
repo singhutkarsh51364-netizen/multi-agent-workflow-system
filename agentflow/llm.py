@@ -11,6 +11,7 @@ from agentflow.config import get_settings
 
 DEFAULT_MODELS = {
     "ollama": "qwen3.5:4b",
+    "gemini": "gemini-3.5-flash-lite",
     "anthropic": "claude-opus-5-6",
     "openai": "gpt-6.3-astra",
 }
@@ -59,6 +60,17 @@ def get_model() -> BaseChatModel:
             client_kwargs={"timeout": LOCAL_TIMEOUT_SECONDS},
         )
 
+    if provider == "gemini":
+        from langchain_google_genai import ChatGoogleGenerativeAI
+
+        return ChatGoogleGenerativeAI(
+            model=model,
+            api_key=_require(settings.gemini_api_key, "GEMINI_API_KEY"),
+            max_tokens=MAX_TOKENS,
+            timeout=TIMEOUT_SECONDS,
+            max_retries=6,  # a free key allows only a few calls a minute, so wait and try again
+        )
+
     if provider == "anthropic":
         from langchain_anthropic import ChatAnthropic
 
@@ -96,7 +108,12 @@ def check_finished(message: AIMessage) -> None:
     """Raise if the reply was refused or cut off. Each provider reports this differently."""
     metadata = message.response_metadata
     incomplete = metadata.get("incomplete_details") or {}
-    reason = metadata.get("stop_reason") or metadata.get("done_reason") or incomplete.get("reason")
+    reason = (
+        metadata.get("stop_reason")
+        or metadata.get("done_reason")
+        or incomplete.get("reason")
+        or metadata.get("normalized_finish_reason")
+    )
 
     if message.additional_kwargs.get("refusal") or reason in ("refusal", "content_filter"):
         raise ModelStopped("The model declined to answer.")
@@ -117,6 +134,13 @@ def explain(error: Exception) -> str:
             return f"{model} took too long to answer. Try a smaller model in LLM_MODEL."
         if getattr(error, "status_code", None) == 404:
             return f"The model isn't on this computer yet. Run: ollama pull {model}"
+    if settings.llm_provider == "gemini":
+        from langchain_core.exceptions import ModelAuthenticationError, ModelRateLimitError
+
+        if isinstance(error, ModelRateLimitError):
+            return "The limit of your Gemini key is reached. Try again later, or tomorrow."
+        if isinstance(error, ModelAuthenticationError) or "API_KEY_INVALID" in str(error):
+            return "Google doesn't accept the GEMINI_API_KEY in .env."
     return str(error) or type(error).__name__
 
 
