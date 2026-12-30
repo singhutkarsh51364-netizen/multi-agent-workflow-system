@@ -6,6 +6,9 @@ check each other, and stop to ask you when they are not sure.
 It is made for company teams. People sign in, see who else is there, share runs and documents, and
 anyone in the team can answer when the agents get stuck. It works just as well for one person.
 
+**Live app:** https://utkarshsingh.tail5784c2.ts.net (it runs on my own PC, so it is online only
+while the PC is on)
+
 ![A team's workspace, with its runs and who is there](docs/team.png)
 
 ```mermaid
